@@ -29,10 +29,19 @@ type DesktopTool = {
   release: { url: string; version?: string };
   screenshots: ToolScreenshot[];
   screenshotInfo?: Record<Language, string>;
+  planComparison?: {
+    sourceUrl: string;
+    copy: Record<Language, {
+      heading: string;
+      rows: { plan: string; sessions: string }[];
+      note: string;
+      sourceLabel: string;
+    }>;
+  };
   copy: Record<Language, ToolCopy>;
 };
 
-const overlayVersion = "v1.2.1";
+const overlayVersion = "v1.2.4";
 
 export const desktopTools: DesktopTool[] = [
   {
@@ -181,23 +190,60 @@ export const desktopTools: DesktopTool[] = [
       version: overlayVersion,
     },
     screenshotInfo: {
-      ko: "아래는 v1.2.0에서 예시 데이터로 촬영한 화면입니다.",
-      en: "These screenshots show v1.2.0 with sample data.",
+      ko: `아래 화면은 ${overlayVersion}에서 예시 한도로 표시한 모습입니다.`,
+      en: `These screenshots show ${overlayVersion} with sample usage limits.`,
+    },
+    planComparison: {
+      sourceUrl: "https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan",
+      copy: {
+        ko: {
+          heading: "Claude Code 요금제별 배지 표시",
+          rows: [
+            { plan: "Pro · Max (구 Max 5x)", sessions: "현재 세션(5시간) + 주간 세션" },
+            { plan: "Ultra (구 Max 20x) · 인증된 계정", sessions: "주간 세션만 표시" },
+          ],
+          note: "Ultra 계정에 임시 5시간 한도가 적용되면 현재 세션도 함께 표시돼요.",
+          sourceLabel: "Anthropic Ultra 요금제 안내",
+        },
+        en: {
+          heading: "Claude Code badge by plan",
+          rows: [
+            { plan: "Pro and Max (formerly Max 5x)", sessions: "Current session (5 hours) + weekly session" },
+            { plan: "Ultra (formerly Max 20x) · Verified accounts", sessions: "Weekly session only" },
+          ],
+          note: "If an Ultra account has a temporary five-hour limit, the badge also shows the current session.",
+          sourceLabel: "Anthropic Ultra plan guide",
+        },
+      },
     },
     screenshots: [
       {
         src: "/images/desktop-tools/codex-usage-overlay-detailed.png",
         width: 480,
         height: 314,
-        caption: { ko: "상세형 배지", en: "Detailed badge" },
-        alt: { ko: "Codex 주간 한도와 Claude Code 현재 세션·주간 한도를 막대와 초기화 일정으로 보여주는 배지", en: "Badge with bars and reset times for Codex’s weekly limit and Claude Code’s current session and weekly limits" },
+        caption: { ko: "상세형 · Pro 예시", en: "Detailed badge · Pro example" },
+        alt: { ko: "Codex 주간 한도와 Claude Code 현재 세션·주간 한도를 막대로 표시한 상세형 배지. 아래쪽 화살표로 간결형 전환", en: "Detailed badge with Codex weekly and Claude Code session and weekly limits. The down arrow switches to the compact badge" },
+      },
+      {
+        src: "/images/desktop-tools/codex-usage-overlay-weekly-only.png",
+        width: 480,
+        height: 246,
+        caption: { ko: "상세형 · 인증된 Ultra 예시", en: "Detailed badge · Verified Ultra example" },
+        alt: { ko: "Claude Code Ultra 예시에서 주간 한도 막대 하나를 표시한 상세형 배지", en: "Detailed badge with a single weekly limit bar for the Claude Code Ultra example" },
       },
       {
         src: "/images/desktop-tools/codex-usage-overlay-compact.png",
         width: 516,
         height: 176,
-        caption: { ko: "간결형 배지", en: "Compact badge" },
-        alt: { ko: "Codex와 Claude Code의 잔여 한도와 초기화 일정을 한 줄씩 표시한 배지", en: "Badge showing each Codex and Claude Code limit with its reset time on one line" },
+        caption: { ko: "간결형 · Pro 예시", en: "Compact badge · Pro example" },
+        alt: { ko: "Codex와 Claude Code의 한도와 초기화 시각을 한 줄씩 표시한 간결형 배지. 위쪽 화살표로 상세형 전환", en: "Compact badge with one line per Codex or Claude Code limit. The up arrow switches to the detailed badge" },
+      },
+      {
+        src: "/images/desktop-tools/codex-usage-overlay-weekly-only-compact.png",
+        width: 516,
+        height: 158,
+        caption: { ko: "간결형 · 인증된 Ultra 예시", en: "Compact badge · Verified Ultra example" },
+        alt: { ko: "Claude Code Ultra 예시에서 주간 한도와 초기화 시각을 한 줄로 표시한 간결형 배지", en: "Compact badge with one line for the Claude Code Ultra example’s weekly limit and reset time" },
       },
       {
         src: "/images/desktop-tools/codex-usage-overlay-settings.png",
@@ -218,12 +264,12 @@ export const desktopTools: DesktopTool[] = [
       ko: {
         name: "Codex Usage Overlay",
         tagline: "남은 사용 한도를, 작업 화면에서 바로.",
-        cardDescription: "Codex 주간 잔여 한도와 초기화 일정을 Codex 창 위에 표시하는 Windows 앱입니다. Claude Code의 5시간·주간 한도도 함께 볼 수 있습니다.",
+        cardDescription: "Codex 주간 잔여 한도와 초기화 일정을 Codex 창 위에 표시하는 Windows 앱입니다. Claude Code 한도도 함께 볼 수 있습니다.",
         story: "Codex에서 작업하다가 잔여 한도를 보려면 다른 화면을 열어야 해서, 작업 창에서 바로 확인하는 배지를 만들었습니다. Codex와 Claude Code의 한도는 각 CLI에 로그인된 계정에서 가져옵니다.",
         features: [
           { title: "Codex 주간 한도", description: "주간 잔여 비율, 초기화 시각과 D-day를 확인합니다. 계정의 구독 요금제도 함께 표시할 수 있습니다." },
-          { title: "Claude Code 한도", description: "설정에서 켜면 5시간 단위의 현재 세션과 주간 잔여 한도, 초기화 일정을 함께 표시합니다. 앱이 실행 중이면 보통 15분마다 자동으로 갱신합니다." },
-          { title: "배지 형식과 위치", description: "막대가 있는 상세형과 한 줄씩 표시하는 간결형을 전환합니다. 세션 제목 아래 또는 사이드바에 배치하고 테마와 투명도를 조절할 수 있습니다." },
+          { title: "Claude Code 한도", description: "설정에서 표시를 켜면 잔여 비율과 초기화 시각을 볼 수 있습니다. 앱이 실행 중이면 보통 15분마다 갱신합니다." },
+          { title: "배지 형식과 위치", description: "배지 오른쪽 위에서 ↓를 누르면 간결형, ↑를 누르면 상세형으로 바뀝니다. 세션 제목 아래나 사이드바에 배치하고 테마와 투명도를 조절할 수 있습니다." },
         ],
         requirements: ["Windows 10 / 11 · 64비트(x64)", ".NET Framework 4.8", "Windows용 Codex 데스크톱 앱", "Node.js와 ChatGPT 계정으로 로그인한 Codex CLI", "선택 항목 · 구독 계정으로 로그인한 Windows 네이티브 Claude Code CLI 2.1.273 이상(2.x)"],
         steps: [
@@ -232,6 +278,7 @@ export const desktopTools: DesktopTool[] = [
           "Claude Code 한도도 보고 싶다면 Claude Code CLI에 로그인한 뒤 오버레이 설정에서 ‘한도 표시’를 켭니다. 기본값은 꺼짐입니다.",
         ],
         notes: [
+          "다른 앱을 사용하는 동안에도 Codex 창이 보이는 곳에 배지가 표시됩니다. 다른 창이 Codex를 가리면 배지도 가려지고, Codex를 최소화하거나 닫으면 배지도 숨겨집니다.",
           "개인이 만든 보조 프로그램입니다. Codex 데스크톱과 CLI에 같은 계정으로 로그인하면 해당 계정의 한도가 표시됩니다.",
           "업데이트할 때는 X 또는 ‘종료’로 앱을 닫은 뒤 압축을 푼 폴더 전체를 교체합니다. 사용자 설정은 유지됩니다. runtime-paths.json을 직접 수정했다면 새 폴더에 옮기세요.",
           "Windows에서 게시자 확인 경고가 표시될 수 있습니다. GitHub 릴리스에서 SHA-256 체크섬과 실행 안내를 확인할 수 있습니다.",
@@ -240,12 +287,12 @@ export const desktopTools: DesktopTool[] = [
       en: {
         name: "Codex Usage Overlay",
         tagline: "Keep your remaining limits in view.",
-        cardDescription: "A Windows overlay that shows your remaining weekly Codex limit and its reset time over the Codex window. You can also show Claude Code’s five-hour and weekly limits.",
+        cardDescription: "A Windows overlay that shows your remaining weekly Codex limit and its reset time over the Codex window. You can also display Claude Code limits alongside it.",
         story: "I built a badge to check my remaining Codex usage without leaving the window where I work. The overlay reads usage limits from the accounts signed in to the Codex and Claude Code CLIs.",
         features: [
           { title: "Codex weekly limit", description: "See your remaining weekly percentage, reset time, and countdown. You can also display your subscription plan." },
-          { title: "Claude Code limits", description: "Enable this option to show the current five-hour session and weekly limits with their reset times. They normally refresh every 15 minutes while the overlay is running." },
-          { title: "Badge format and placement", description: "Switch between a detailed badge with bars and a compact one-line-per-limit badge. Place it below the session title or in the sidebar, and adjust the theme and opacity." },
+          { title: "Claude Code limits", description: "Enable this option to see your remaining usage and reset times. Limits normally refresh every 15 minutes while the app is running." },
+          { title: "Badge format and placement", description: "Use ↓ for the compact badge and ↑ for the detailed badge. Place the badge below the session title or in the sidebar, and adjust its theme and opacity." },
         ],
         requirements: ["Windows 10 / 11 · 64-bit (x64)", ".NET Framework 4.8", "Codex desktop app for Windows", "Node.js and Codex CLI signed in with a ChatGPT account", "Optional · Native Windows Claude Code CLI 2.1.273 or later in the 2.x series, signed in with a subscription"],
         steps: [
@@ -254,6 +301,7 @@ export const desktopTools: DesktopTool[] = [
           "To see Claude Code limits, sign in to the Claude Code CLI and enable its limit display in the overlay settings. This option is off by default.",
         ],
         notes: [
+          "The badge stays with the Codex window while you use another app. An overlapping window covers the badge along with Codex. Minimizing or closing Codex hides the badge.",
           "This is an independently made companion. Use the same account in Codex desktop and Codex CLI to display the limits for that account.",
           "To update, close the app with X or Exit, then replace the whole extracted folder. Your settings are preserved. If you edited runtime-paths.json, copy it to the new folder.",
           "Windows may show a publisher warning. The GitHub release includes a SHA-256 checksum and setup guidance.",

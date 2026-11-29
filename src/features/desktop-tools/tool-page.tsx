@@ -51,6 +51,7 @@ export function DesktopToolPage({ id, language }: { id: DesktopToolId; language:
   const ui = labels[language];
   const path = localizePath(tool.path, language);
   const downloadLabel = tool.release.version ? ui.downloadRelease(tool.release.version) : ui.download;
+  const planComparison = tool.planComparison;
 
   return <article className={styles.page} lang={language} aria-labelledby="tool-title">
     <TerminalWindow title={path} bodyClassName={styles.body} parentLink={{ href: localizePath("/workspace", language), label: ui.parent }}>
@@ -80,6 +81,14 @@ export function DesktopToolPage({ id, language }: { id: DesktopToolId; language:
 
       <section className={styles.section} aria-labelledby="tool-screenshots">
         <h2 id="tool-screenshots">{ui.screenshots}</h2>
+        {planComparison && <div className={styles.planComparison}>
+          <h3>{planComparison.copy[language].heading}</h3>
+          <dl>{planComparison.copy[language].rows.map(({ plan, sessions }) => <div key={plan}>
+            <dt>{plan}</dt>
+            <dd>{sessions}</dd>
+          </div>)}</dl>
+          <p>{planComparison.copy[language].note} <a className="text-link" href={planComparison.sourceUrl}>{planComparison.copy[language].sourceLabel}</a></p>
+        </div>}
         <p className={styles.screenshotInfo}>{tool.screenshotInfo?.[language] ?? ui.screenshotInfo}</p>
         <div className={styles.screenshots}>{tool.screenshots.map(screenshot => <figure className={styles.screenshot} key={screenshot.src}>
           <a className={styles.screenshotLink} href={screenshot.src} target="_blank" rel="noopener noreferrer" aria-label={`${screenshot.caption[language]} — ${ui.openScreenshot}`}>

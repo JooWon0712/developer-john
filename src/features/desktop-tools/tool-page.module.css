@@ -16,6 +16,13 @@
 .requirements li + li { margin-top: 9px; }
 .section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
 .section > h2 { margin-bottom: 20px; font-size: 21px; }
+.planComparison { margin: 0 0 24px; padding: 16px 20px; border: 1px solid var(--accent-line); border-radius: 5px; background: var(--surface-alt); }
+.planComparison h3 { margin: 0 0 8px; font-size: 14px; }
+.planComparison dl { margin: 0; font-size: 13px; line-height: 1.65; }
+.planComparison dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.planComparison dt { font-weight: 700; }
+.planComparison dd { margin: 0; color: var(--accent); }
+.planComparison p { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.8; }
 .screenshotInfo { margin: -8px 0 18px; font-size: 12px; line-height: 1.9; }
 .screenshots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 .screenshot { min-width: 0; margin: 0; }
@@ -37,6 +44,7 @@
 .notes li + li { margin-top: 8px; }
 .notes :global(.text-link) { margin-top: 10px; }
 @media (max-width: 900px) { .overview { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+@media (max-width: 600px) { .planComparison dl > div { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .page { padding-block: 22px 30px; }
   .body { padding: 22px 20px 24px; }
