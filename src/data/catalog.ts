@@ -15,7 +15,7 @@ export const serviceCategories: ServiceCategory[] = [
   {
     id: "game",
     title: "게임",
-    description: "게임 이벤트와 받을 수 있는 보상 정보를 한곳에 정리합니다.",
+    description: "게임별 빌드 도구와 이벤트·보상 가이드를 모았습니다.",
     pathPrefix: "/workspace/game",
   },
   {
@@ -39,11 +39,26 @@ type ServiceBase = {
 
 export type Service =
   | (ServiceBase & { status: "ready"; href: string })
+  | (ServiceBase & { status: "ready"; links: { href: string; label: Record<Language, string> }[] })
   | (ServiceBase & { status: "planned"; href?: never });
 
 // Increase addedOrder for each new addition; keep the same value for services added together.
 // Updating an existing service does not change its addedOrder.
 const serviceEntries: Service[] = [
+  {
+    id: "path-of-exile",
+    addedOrder: 3,
+    directory: "path-of-exile",
+    topic: "패스 오브 엑자일",
+    title: "피오비 아틀라스 · 빌드 편집기",
+    description: "Windows에서 쓰던 Path of Building을 웹으로 옮겼습니다. 엑자일KR에서 캐릭터 빌드를 불러와 장비와 스킬을 바꾸고 능력치 변화를 확인하세요.",
+    category: "game",
+    status: "ready",
+    links: [
+      { href: "https://exile.kr/poe1/builds/pob-atlas", label: { ko: "PoE 1 열기", en: "Open PoE 1" } },
+      { href: "https://exile.kr/poe2/builds/pob-atlas", label: { ko: "PoE 2 열기", en: "Open PoE 2" } },
+    ],
+  },
   ...desktopTools.map((tool): Service => ({
     id: tool.id,
     addedOrder: tool.addedOrder,
@@ -92,10 +107,15 @@ export const projects: Project[] = [
 ];
 
 const englishCategories: Record<string, Pick<ServiceCategory, "title" | "description">> = {
-  game: { title: "Games", description: "Game events and the rewards you can earn, gathered in one place." },
+  game: { title: "Games", description: "Build tools, event guides and reward checklists by game." },
   tools: { title: "PC tools", description: "Windows apps I built and use to solve problems I ran into myself." },
 };
 const englishServices: Record<string, Pick<Service, "topic" | "title" | "description">> = {
+  "path-of-exile": {
+    topic: "Path of Exile",
+    title: "PoB Atlas · Build editor",
+    description: "I brought the Windows build planner Path of Building to the web. Open a character build on ExileKR, change its gear or skills, and see how its stats change.",
+  },
   "the-division-2": {
     topic: "The Division 2",
     title: "Events & rewards",

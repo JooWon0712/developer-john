@@ -102,7 +102,7 @@ test("Division 2 lists the DLC, base game and event guides with localized worksp
   }
 });
 
-test("every ready service has a category, translated content and both page routes", async () => {
+test("every ready service has a category, translated content and working directory destinations", async () => {
   const toolsUrl = moduleUrl("src/features/desktop-tools/tools.ts");
   const { services, serviceCategories, getLocalizedServices } = await import(moduleUrl("src/data/catalog.ts", {
     '"@/data/brand"': moduleUrl("src/data/brand.ts"),
@@ -116,10 +116,18 @@ test("every ready service has a category, translated content and both page route
   assert.ok(desktopTools.every(tool => tool.path === `/workspace/tools/${tool.id}`));
   for (const service of services.filter(item => item.status === "ready")) {
     assert.ok(serviceCategories.some(category => category.id === service.category));
-    assert.ok(service.href.startsWith("/workspace/"), service.href);
     for (const language of ["ko", "en"]) {
       const localized = getLocalizedServices(language, [service])[0];
       assert.ok(localized.topic && localized.title && localized.description);
+      if ("links" in localized) {
+        assert.ok(localized.links.length > 0);
+        for (const link of localized.links) {
+          assert.equal(new URL(link.href).protocol, "https:");
+          assert.ok(link.label[language]);
+        }
+        continue;
+      }
+      assert.ok(service.href.startsWith("/workspace/"), service.href);
       const path = localizePath(service.href, language);
       assert.ok(readFileSync(new URL(`../src/app${path}/page.tsx`, import.meta.url), "utf8").length > 0, path);
     }
