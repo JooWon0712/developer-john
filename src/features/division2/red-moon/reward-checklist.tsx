@@ -5,32 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { event, records, type RewardImage } from "./event";
 import { createEmptyProgress, setApparelCount, STORAGE_KEY, summarizeProgress, toggleCheck, type Progress } from "./progress";
 import { readStoredProgress, writeStoredProgress, type StorageState } from "./storage";
-import { periodStatus } from "./availability";
+import { EventPeriod } from "../event-period";
 import { resolveRewardAnchor, type RewardAnchor } from "./navigation";
 import { getLocalizedEventData, getRewardSearchText, type Language } from "./localization";
 import { getRewardCopy } from "./copy";
 import styles from "./red-moon.module.css";
-
-function useToday() {
-  const [today, setToday] = useState("");
-  useEffect(() => {
-    function updateDate() {
-      const parts = new Intl.DateTimeFormat("en", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-      const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value;
-      setToday(`${part("year")}-${part("month")}-${part("day")}`);
-    }
-    updateDate();
-    const timer = window.setInterval(updateDate, 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return today;
-}
-
-export function EventAvailability({ language = "ko" }: { language?: Language }) {
-  const today = useToday();
-  const status = periodStatus(today, event.startsOn, event.endsOn, language);
-  return <span className={`${styles.periodBadge} ${styles[status.tone]}`}>{status.label}</span>;
-}
 
 export function RewardChecklist({ language = "ko" }: { language?: Language }) {
   const copy = getRewardCopy(language);
@@ -50,7 +29,6 @@ export function RewardChecklist({ language = "ko" }: { language?: Language }) {
   const [activeImage, setActiveImage] = useState<RewardImage | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const imageTrigger = useRef<HTMLButtonElement | null>(null);
-  const today = useToday();
   const groupPanels = useRef(new Map<string, HTMLDetailsElement>());
   const [anchor, setAnchor] = useState<RewardAnchor | null>(null);
 
@@ -216,13 +194,12 @@ export function RewardChecklist({ language = "ko" }: { language?: Language }) {
         <div id="reward-results" className={styles.groupList} aria-describedby="reward-accordion-help">
           {visibleGroups.map(group => {
             const groupRecords = records.filter(record => record.groupId === group.id);
-            const status = periodStatus(today, group.id === "twitch" ? event.dropsStartsOn : event.startsOn, group.id === "twitch" ? event.dropsEndsOn : event.endsOn, language);
             // Fragment navigation can open native details before React hydrates.
             return <details key={group.id} id={`group-${group.id}`} suppressHydrationWarning className={styles.rewardGroup} aria-labelledby={`title-${group.id}`} ref={panel => { if (panel) groupPanels.current.set(group.id, panel); else groupPanels.current.delete(group.id); }}>
               <summary className={styles.groupHeading}><h2 id={`title-${group.id}`}><span className={styles.groupTitle}>{group.title}</span><span className={styles.groupCount}>{copy.groupCount(loaded ? groupRecords.filter(record => checked.has(record.id)).length : "—", groupRecords.length)}</span><span className={styles.groupCaret} aria-hidden="true">⌄</span></h2></summary>
               <div className={styles.groupContent}>
               <a className={styles.groupLink} href={`#group-${group.id}`}>{copy.groupLink}</a>
-              {group.id === "twitch" && <span className={`${styles.periodBadge} ${styles[status.tone]}`}>Twitch · {status.label}</span>}
+              {group.id === "twitch" && <EventPeriod language={language} startsOn={event.dropsStartsOn} endsOn={event.dropsEndsOn} prefix="Twitch · " />}
               <p className={styles.groupDescription}>{group.description}</p>
               <div className={styles.cards}>
                 {group.entries.map(entry => <article className={styles.card} id={`reward-${entry.id}`} key={entry.id}>

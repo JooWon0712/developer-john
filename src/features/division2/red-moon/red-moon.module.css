@@ -28,14 +28,41 @@
 .heroCopy { max-width: 540px; font-size: 14px; line-height: 1.9; margin-bottom: 18px; }
 .heroLinks { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; }
 .heroLinks a { color: var(--event-accent); text-decoration: underline; text-underline-offset: 4px; }
-.schedule { padding: 28px 24px; border: 1px solid var(--event-line); border-top: 2px solid var(--event-accent); border-radius: 3px; background: var(--paper); }
-.scheduleTitle { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--event-accent) !important; margin-bottom: 22px; }
+.redMoonSchedule {
+  --schedule-art: url("/games/the-division-2/red-moon-unleashed-2026/red-moon.jpg");
+  --schedule-position: center top;
+  --schedule-label: #fff0dc;
+}
+.schedule {
+  --schedule-inset: 24px;
+  overflow: hidden;
+  padding-bottom: 28px;
+  border: 1px solid var(--event-line);
+  border-top: 2px solid var(--event-accent);
+  border-radius: 3px;
+  background: var(--paper);
+}
+.schedule .scheduleTitle {
+  display: flex;
+  align-items: flex-end;
+  gap: .5em;
+  aspect-ratio: 16 / 5;
+  padding: 0 var(--schedule-inset) 12px;
+  margin: 0 0 20px;
+  background:
+    linear-gradient(0deg, #050c15ef, transparent 75%),
+    var(--schedule-art) var(--schedule-position) / cover no-repeat;
+  color: var(--schedule-label);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+}
 .scheduleTitle::before { content: "$ "; }
-.schedule dl { margin: 0; }
+.schedule dl { margin: 0 var(--schedule-inset); }
 .schedule dt { font-size: 12px; color: var(--event-muted); margin-top: 20px; }
 .schedule dt:first-child { margin-top: 0; }
 .schedule dd { margin: 4px 0 0; font-size: 15px; font-weight: 600; color: var(--event-text); }
-.dateNote { font-size: 11px; margin: 20px 0 0; line-height: 1.8; }
+.dateNote { font-size: 11px; margin: 20px var(--schedule-inset) 0; line-height: 1.8; }
 .periodBadge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; border: 1px solid currentColor; border-radius: 2px; padding: 4px 9px; font-size: 10px; line-height: 1.5; color: var(--event-muted); }
 .live { color: var(--event-success); }
 .ended { color: var(--event-muted); background: var(--event-shell); }
@@ -170,7 +197,7 @@
   .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-bottom: 26px; }
   .hero h1 { font-size: clamp(29px, 6.9vw, 42px); }
   .heroCopy { font-size: 13px; }
-  .schedule { padding: 22px; }
+  .schedule { --schedule-inset: 22px; padding-bottom: 22px; }
   .schedule dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 16px; }
   .schedule dt { grid-row: 1; margin: 0; font-size: 11px; }
   .schedule dd { grid-row: 2; font-size: 13px; }
@@ -206,7 +233,7 @@
   .session { padding-inline: 14px; }
   .hero h1 { font-size: 27px; }
   .eyebrow { letter-spacing: 1px; }
-  .schedule { padding: 18px; }
+  .schedule { --schedule-inset: 18px; padding-bottom: 18px; }
   .schedule dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .schedule dt, .schedule dd { grid-row: auto; }
   .schedule dt:not(:first-child) { margin-top: 14px; }

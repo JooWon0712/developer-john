@@ -93,12 +93,32 @@ export const baseGameGuide = {
   releasedOn: "2019-03-15",
 } as const satisfies Division2EventGuide;
 
+const polarLightDirectory = "polar-light-2026";
+
+export const polarLightGuide = {
+  id: polarLightDirectory,
+  directory: polarLightDirectory,
+  kind: "event",
+  title: { ko: "극광", en: "Polar Light" },
+  description: {
+    ko: "겨울 이벤트의 현상수배와 열쇠 기부 조건을 확인하고, 보스 보상과 접속 선물, 의류, Twitch 드롭스를 기록하세요.",
+    en: "Track winter bounties, boss rewards, login gifts, Polar Key donations, apparel and Twitch Drops.",
+  },
+  paths: {
+    ko: `${division2Paths.ko}/${polarLightDirectory}`,
+    en: `${division2Paths.en}/${polarLightDirectory}`,
+  },
+  startsOn: "2026-12-17",
+  endsOn: "2027-01-07",
+} satisfies Division2EventGuide;
+
 // Keep reward data and saved progress with each guide.
 export const division2EventGuides: Division2EventGuide[] = [
   centralParkGuide,
   brooklynGuide,
   warlordsGuide,
   baseGameGuide,
+  polarLightGuide,
   {
     id: redMoon.id,
     directory: redMoon.slug,

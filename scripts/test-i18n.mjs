@@ -19,6 +19,7 @@ const centralParkPath = "/workspace/game/the-division-2/echoes-of-central-park-2
 const brooklynPath = "/workspace/game/the-division-2/battle-for-brooklyn-2025";
 const warlordsPath = "/workspace/game/the-division-2/warlords-of-new-york-2020";
 const baseGamePath = "/workspace/game/the-division-2/base-game-2019";
+const polarLightPath = "/workspace/game/the-division-2/polar-light-2026";
 const paths = ["/", "/workspace", "/privacy", "/projects", "/workspace/game/the-division-2", "/workspace/game/the-division-2/red-moon-unleashed-2026", centralParkPath, brooklynPath, warlordsPath, baseGamePath, "/workspace/tools/nas-desktop-app", "/workspace/tools/pc-internet-monitor", "/workspace/tools/codex-usage-overlay", "/discovery/ikigai", "/missing-page"];
 const centralParkRewardsUrl = moduleUrl("src/features/division2/central-park/rewards.ts");
 
@@ -30,7 +31,7 @@ function guideModuleUrl(eventUrl) {
 }
 
 test("every page switches language reversibly without duplicating the English prefix", () => {
-  for (const path of paths) {
+  for (const path of [...paths, polarLightPath]) {
     const english = path === "/" ? "/en" : `/en${path}`;
     assert.equal(localizePath(path, "en"), english);
     assert.equal(localizePath(english, "ko"), path);
@@ -67,9 +68,13 @@ test("Division 2 lists the DLC, base game and event guides with localized worksp
   assert.equal(service.href, "/workspace/game/the-division-2");
   assert.equal(serviceCategories.find(item => item.id === service.category).pathPrefix, "/workspace/game");
   assert.deepEqual(division2EventGuides.map(guide => guide.id), [
-    "echoes-of-central-park-2026", "battle-for-brooklyn-2025", "warlords-of-new-york-2020", "base-game-2019", "red-moon-unleashed-2026",
+    "echoes-of-central-park-2026", "battle-for-brooklyn-2025", "warlords-of-new-york-2020", "base-game-2019", "polar-light-2026", "red-moon-unleashed-2026",
   ]);
-  const [dlc, brooklyn, warlords, baseGame, redMoon] = division2EventGuides;
+  const [dlc, brooklyn, warlords, baseGame, polarLight, redMoon] = division2EventGuides;
+  assert.equal(polarLight.kind, "event");
+  assert.equal(polarLight.paths.ko, polarLightPath);
+  assert.equal(polarLight.startsOn, "2026-12-17");
+  assert.equal(polarLight.endsOn, "2027-01-07");
   assert.equal(dlc.kind, "dlc");
   assert.equal(dlc.paths.ko, centralParkPath);
   assert.equal(dlc.releasedOn, "2026-11-03");
@@ -170,8 +175,13 @@ test("all workspace page wrappers emit their new canonical, hreflang and Open Gr
     ...common, "next/link": {}, "./event-guides": guides, "./division2.module.css": {},
   });
   const redMoon = pageModule("src/features/division2/red-moon/event-page.tsx", {
-    ...common, "./event": await import(eventUrl), "../event-guides": guides,
+    ...common, "./event": await import(eventUrl), "../event-guides": guides, "../event-header": {},
     "./localization": localization, "./reward-checklist": {}, "./red-moon.module.css": {},
+  });
+  const polarLight = pageModule("src/features/division2/polar-light/event-page.tsx", {
+    ...common, "../event-guides": guides, "../event-header": {}, "./reward-checklist": {},
+    "./sources": await import(moduleUrl("src/features/division2/polar-light/sources.ts")),
+    "../red-moon/red-moon.module.css": {}, "./polar-light.module.css": {},
   });
   const centralPark = pageModule("src/features/division2/central-park/event-page.tsx", {
     ...common, "../event-guides": guides, "./rewards": await import(centralParkRewardsUrl),
@@ -195,6 +205,7 @@ test("all workspace page wrappers emit their new canonical, hreflang and Open Gr
     "@/features/site/copy": await import(moduleUrl("src/features/site/copy.ts", { '"@/data/brand"': brandUrl })),
     "@/features/desktop-tools/tool-page": {}, "@/features/desktop-tools/tools": tools,
     "@/features/division2/game-page": game, "@/features/division2/red-moon/event-page": redMoon,
+    "@/features/division2/polar-light/event-page": polarLight,
     "@/features/division2/central-park/event-page": centralPark,
     "@/features/division2/battle-for-brooklyn/event-page": brooklyn,
     "@/features/division2/reward-guide-page": rewardGuide,

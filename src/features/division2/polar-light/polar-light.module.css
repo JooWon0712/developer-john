@@ -1,0 +1,58 @@
+article.page,
+body:has(article.page) [data-back-to-top] {
+  --surface: #f5fafb;
+  --paper: #edf5f7;
+  --surface-alt: #fff;
+  --ink: #142f3b;
+  --muted: #455f6d;
+  --accent: #006578;
+  --accent-soft: #d7eef1;
+  --accent-line: #6d9ba6;
+  --line: #b3cbd2;
+  --window-border: #7495a0;
+  --window-bar: #e2eef2;
+  --window-divider: #9ebac3;
+  --success: #13644f;
+  --button-ink: #fff;
+  --backdrop: #051620d9;
+}
+
+:global(html[data-theme="dark"]) article.page,
+:global(html[data-theme="dark"]) body:has(article.page) [data-back-to-top] {
+  --surface: #141f27;
+  --paper: #192830;
+  --surface-alt: #101b23;
+  --ink: #eef7fb;
+  --muted: #b5cbd4;
+  --accent: #97e6f1;
+  --accent-soft: #223e4a;
+  --accent-line: #527d8b;
+  --line: #3b5864;
+  --window-border: #507885;
+  --window-bar: #1d303a;
+  --window-divider: #3a5965;
+  --success: #a9e6cd;
+  --button-ink: #10202a;
+}
+
+.schedule {
+  --schedule-art: url("/games/the-division-2/polar-light-2026/assets/polar-light.jpg");
+  --schedule-position: center 30%;
+  --schedule-label: #e0fcff;
+}
+.schedule dl > div + div { margin-top: 20px; }
+
+.english { display: block; color: var(--event-muted); font-size: 11px; margin: -4px 0 8px; }
+.page h3 label { cursor: pointer; }
+.page .dialog { width: min(870px, calc(100% - 32px)); }
+.dialog img { display: block; width: 100%; height: auto; max-height: 64svh; object-fit: contain; margin: 20px auto; background: #0e1720; }
+.dialog img[data-source="campaign"] { max-width: 360px; aspect-ratio: 1; }
+.page .dialog:has(img[data-source="campaign"]) { max-width: 440px; }
+
+@media (max-width: 760px) {
+  .page .schedule dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: 16px; }
+  .schedule dl > div + div { margin-top: 0; }
+}
+@media (max-width: 410px) {
+  .page .schedule dl { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
