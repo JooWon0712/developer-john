@@ -44,10 +44,67 @@ body:has(article.page) [data-back-to-top] {
 
 .english { display: block; color: var(--event-muted); font-size: 11px; margin: -4px 0 8px; }
 .page h3 label { cursor: pointer; }
+.page .linked, .page article:has(.linked) > h3 label { cursor: default; }
+.page .linked:hover { background: transparent; }
+.page .linked input:disabled { cursor: default; opacity: 1; }
 .page .dialog { width: min(870px, calc(100% - 32px)); }
 .dialog img { display: block; width: 100%; height: auto; max-height: 64svh; object-fit: contain; margin: 20px auto; background: #0e1720; }
 .dialog img[data-source="campaign"] { max-width: 360px; aspect-ratio: 1; }
 .page .dialog:has(img[data-source="campaign"]) { max-width: 440px; }
+.dialog a + a { display: inline-block; margin-inline-start: 18px; }
+
+/* Frame the Expedition Patch on the left of the official Survive Fest poster. */
+.page .patch {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background-size: 560% auto;
+  background-position: 48.7% 63.7%;
+  background-repeat: no-repeat;
+  padding: 0;
+}
+.dialog .patch { max-width: 250px; margin: 20px auto; }
+.page .dialog:has(.patch) { max-width: 440px; }
+.collectionLink { color: var(--event-accent); text-decoration: underline; text-underline-offset: 3px; }
+.collectionSummary {
+  border-block: 1px solid var(--event-line);
+  padding: 10px 0;
+  font-size: 12px;
+}
+.countLine { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; }
+.countLine strong, .collectionSet h3 span { font-family: var(--mono); color: var(--event-accent); }
+.countLine button { margin-left: auto; }
+.collectionSummary p { margin: 5px 0 2px; line-height: 1.8; }
+.collectionSummary form { margin-bottom: 2px; }
+.collectionSummary form button { margin-inline-start: 8px; }
+.collectionSet { margin-top: 24px; }
+.collectionSet h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.collectionSet h3 span { font-size: 11px; font-weight: 400; }
+.pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr)); gap: 8px; }
+.piece {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  background: var(--event-panel);
+  border: 1px solid var(--event-line);
+  border-radius: 3px;
+}
+.piece:has(input:checked) {
+  border-color: var(--event-success);
+  background: color-mix(in srgb, var(--event-success) 7%, var(--event-panel));
+}
+.piece label { flex: 1; align-items: center; align-self: stretch; min-width: 0; }
+.piece label span { font-weight: 600; line-height: 1.5; word-break: keep-all; }
+.piece small { font-weight: 400; }
+.piece button { flex-shrink: 0; }
+.piece:has(input:checked) label span { color: var(--event-success); }
 
 @media (max-width: 760px) {
   .page .schedule dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: 16px; }

@@ -7,30 +7,38 @@ import { checklistCopy } from "../central-park/copy";
 import { getRewardCopy } from "../red-moon/copy";
 import common from "../red-moon/red-moon.module.css";
 import styles from "./polar-light.module.css";
-import { categories, type Item } from "./rewards";
+import { apparelSections, categories, type Item } from "./rewards";
 import { sources } from "./sources";
 import {
-  apparelTotal, categoryProgress, eventId, filterGroups, maxBackupBytes, parseBackup,
-  serializeBackup, storageKey, summarizeProgress, type Progress,
+  apparelTotal, categoryProgress, eventId, filterGroups, identifiedApparel, isChecked, linkedToClaim, maxBackupBytes, parseBackup,
+  serializeBackup, storageKey, summarizeProgress, updateCheck, type Progress,
 } from "./progress";
 
 const copy = {
   ko: {
-    rewardNote: "극광 무료 보상만 집계", apparelNote: "42종 중 수집한 수량", ownedNote: "기존에 보유한 장비 포함",
+    rewardNote: "극광 무료 보상만 집계", apparelNote: "의류 42종 체크하기 ↓", ownedNote: "수령 장비 자동 반영 · 기존 보유 포함",
+    linked: "보상 수령으로 자동 체크", linkedAndOwned: "수령 연동 · 직접 체크 유지",
     note: "극광 무료 보상 38개만 수령 수에 포함돼요. 현상수배 완료와 기존 장비 보유는 따로 기록하세요.",
-    countError: "0부터 42까지의 정수를 입력하세요.",
+    collected: "수집", identified: "항목별 체크", adjust: "수량 조정", cancel: "취소", apply: "저장",
+    pending: (count: number) => `개수만 기록한 의류가 ${count}종 남았어요. 이 수량만큼은 아래에서 체크해도 수집 합계가 늘지 않아요.`,
+    countHelp: (count: number) => `체크한 ${count}종을 포함한 전체 수량을 입력하세요. 최대 42종까지 기록할 수 있어요.`,
     importError: "극광 체크리스트에서 저장한 64KB 이하의 JSON 백업을 선택하세요.",
-    confirm: (p: Progress) => `현재 기록을 백업의 체크 ${p.checked.length}개와 의류 ${p.apparel}종으로 교체할까요?`,
-    source: { steam: "Steam 공식 공지", campaign: "트위치 캠페인", weapons: "무기 외형 · SHD Intel" },
+    confirm: (p: Progress, count: number) => `백업으로 현재 기록을 교체할까요? 전체 체크 ${count}개, 의류 수집 ${p.apparel}종입니다.`,
+    source: { steam: "Steam 공식 공지", campaign: "트위치 캠페인", weapons: "무기 외형 · SHD Intel", skins: "아이템 외형 · SHD Intel", expedition: "디비전 공식 행사 안내" },
+    hunterSource: "헌터 보상 공략", hunterArt: "헌터 공식 이미지",
     claim: "보상 수령", task: "완료 확인", gear: "장비 보유", recap: "이벤트 방송 정리",
   },
   en: {
-    rewardNote: "Free Polar Light rewards only", apparelNote: "Items collected out of 42", ownedNote: "Includes previously owned gear",
+    rewardNote: "Free Polar Light rewards only", apparelNote: "Track all 42 items ↓", ownedNote: "Claimed and previously owned gear",
+    linked: "Auto-checked from reward", linkedAndOwned: "Claimed and marked manually",
     note: "Only the 38 free Polar Light rewards count toward claims. Track bounties and previously owned gear separately.",
-    countError: "Enter a whole number from 0 to 42.",
+    collected: "Collected", identified: "Checked by name", adjust: "Edit total", cancel: "Cancel", apply: "Save",
+    pending: (count: number) => `Items recorded by count only: ${count}. Check these items by name before the total increases.`,
+    countHelp: (count: number) => `Enter your total including the ${count} checked items, up to 42.`,
     importError: "Select a Polar Light JSON backup no larger than 64 KB.",
-    confirm: (p: Progress) => `Replace your progress with ${p.checked.length} checked items and ${p.apparel} apparel items from this backup?`,
-    source: { steam: "Steam announcement", campaign: "Twitch campaign", weapons: "Weapon render · SHD Intel" },
+    confirm: (p: Progress, count: number) => `Replace your progress with this backup? It contains ${count} checks overall and an apparel total of ${p.apparel}.`,
+    source: { steam: "Steam announcement", campaign: "Twitch campaign", weapons: "Weapon render · SHD Intel", skins: "Item render · SHD Intel", expedition: "Official Survive Fest artwork" },
+    hunterSource: "Hunter reward guide", hunterArt: "Official Hunter artwork",
     claim: "Reward claimed", task: "Completed", gear: "Gear owned", recap: "Event stream recap",
   },
 };
@@ -79,28 +87,35 @@ function useProgress() {
   return { progress, mode, save };
 }
 
-function ApparelCount({ count, language, disabled, onChange }: {
-  count: number; language: Division2Language; disabled: boolean; onChange: (value: number) => void;
+function ApparelCount({ count, identified, language, disabled, onChange }: {
+  count: number; identified: number; language: Division2Language; disabled: boolean; onChange: (value: number) => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const invalid = draft !== null && draft !== "" && (!Number.isInteger(Number(draft)) || Number(draft) < 0 || Number(draft) > apparelTotal);
+  const [editing, setEditing] = useState(false);
+  const text = copy[language];
   return (
-    <div className={common.apparel}>
-      <label htmlFor="apparel-count">{getRewardCopy(language).apparelLabel}</label>
-      <div>
-        <input id="apparel-count" type="number" min={0} max={apparelTotal} step={1} inputMode="numeric"
-          value={draft ?? count} disabled={disabled} aria-invalid={invalid} aria-describedby={invalid ? "apparel-error" : undefined}
-          onChange={event => {
-            const { value, valueAsNumber, validity } = event.currentTarget;
-            setDraft(value);
-            if (value && validity.valid) onChange(valueAsNumber);
-          }}
-          onBlur={() => setDraft(null)}
-          onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
-        />
-        <span> / {apparelTotal}</span>
+    <div className={styles.collectionSummary}>
+      <div className={styles.countLine}>
+        <span>{text.collected} <strong>{count} / {apparelTotal}</strong></span>
+        <span>{text.identified} <strong>{identified}</strong></span>
+        <button type="button" className={common.utilityButton} aria-expanded={editing} disabled={disabled}
+          onClick={() => setEditing(!editing)}>{editing ? text.cancel : text.adjust}</button>
       </div>
-      {invalid && <p id="apparel-error" role="alert">{copy[language].countError}</p>}
+      {count > identified && <p role="status">{text.pending(count - identified)}</p>}
+      {editing && (
+        <form className={common.apparel} onSubmit={event => {
+          event.preventDefault();
+          const value = Number(new FormData(event.currentTarget).get("count"));
+          if (Number.isInteger(value) && value >= identified && value <= apparelTotal) {
+            onChange(value);
+            setEditing(false);
+          }
+        }}>
+          <label htmlFor="apparel-count">{text.countHelp(identified)}</label>
+          <input id="apparel-count" type="number" name="count" min={identified} max={apparelTotal} required
+            inputMode="numeric" defaultValue={count} disabled={disabled} />
+          <button type="submit" className={common.utilityButton} disabled={disabled}>{text.apply}</button>
+        </form>
+      )}
     </div>
   );
 }
@@ -110,15 +125,17 @@ function RewardImage({ item, language }: { item: Item; language: Division2Langua
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   if (!item.picture || failed) return null;
-  const { file, source } = item.picture;
+  const { file, source, path } = item.picture;
   const src = `/games/the-division-2/${eventId}/assets/${file}`;
+  const sourceUrl = path ? `${sources[source]}/${path}` : sources[source];
   const title = item.name[language];
   const text = getRewardCopy(language);
   return (
     <>
       <button type="button" className={common.imageButton} aria-label={text.imageLabel(title)} aria-haspopup="dialog"
         onClick={() => { setExpanded(true); dialog.current?.showModal(); }}>
-        <Image src={src} alt="" width={54} height={54} unoptimized className={common.thumbnail} onError={() => setFailed(true)} />
+        {source === "expedition" ? <span className={styles.patch} style={{ backgroundImage: `url(${src})` }} /> :
+          <Image src={src} alt="" width={54} height={54} unoptimized className={common.thumbnail} onError={() => setFailed(true)} />}
         <span aria-hidden="true">{text.enlarge}</span>
       </button>
       <dialog className={`${common.dialog} ${styles.dialog}`} ref={dialog} aria-label={title}
@@ -131,11 +148,50 @@ function RewardImage({ item, language }: { item: Item; language: Division2Langua
           <h2>{title}</h2>
           <button type="button" className={common.utilityButton} onClick={() => dialog.current?.close()}>{text.close}</button>
         </div>
-        {expanded && <Image src={src} alt={title} width={960} height={540} unoptimized loading="eager" data-source={source} />}
-        <a href={sources[source]} target="_blank" rel="noopener noreferrer">{copy[language].source[source]} ↗</a>
+        {expanded && (source === "expedition" ?
+          <div className={styles.patch} role="img" aria-label={title} style={{ backgroundImage: `url(${src})` }} /> :
+          <Image src={src} alt={title} width={960} height={540} unoptimized loading="eager" data-source={source} />)}
+        <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{copy[language].source[source]} ↗</a>
+        {item.id === "hunter-mask" && <a href={`/games/the-division-2/${eventId}/assets/hunter.jpg`}
+          target="_blank" rel="noopener noreferrer">{copy[language].hunterArt} ↗</a>}
       </dialog>
     </>
   );
+}
+
+function ApparelList({ visible, checked, language, disabled, onToggle }: {
+  visible: Item[]; checked: Set<string>; language: Division2Language; disabled: boolean;
+  onToggle: (id: string, selected: boolean) => void;
+}) {
+  const shown = new Set(visible.map(item => item.id));
+  return apparelSections.map(({ title, items }) => {
+    const matches = items.filter(item => shown.has(item.id));
+    if (!matches.length) return null;
+    const done = items.filter(item => checked.has(item.id)).length;
+    return (
+      <section key={title.en} className={styles.collectionSet}>
+        <h3>
+          {title[language]}
+          <span>{done} / {items.length}</span>
+        </h3>
+        <div className={styles.pieces}>
+          {matches.map(item => {
+            const selected = checked.has(item.id);
+            return (
+              <div key={item.id} className={styles.piece}>
+                <label className={common.check}>
+                  <input type="checkbox" id={`check-${item.id}`} checked={selected} disabled={disabled}
+                    onChange={event => onToggle(item.id, event.currentTarget.checked)} />
+                  <span>{item.name[language]}{language === "ko" && <small lang="en">{item.name.en}</small>}</span>
+                </label>
+                {item.picture && <RewardImage item={item} language={language} />}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    );
+  });
 }
 
 export function PolarLightChecklist({ language }: { language: Division2Language }) {
@@ -171,6 +227,18 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
     if (category !== "all" || status !== "all" || query.trim()) setExpanded(true);
   }, [category, status, query, visibleGroupIds]);
 
+  function openCollection() {
+    const collection = results.current?.querySelector<HTMLDetailsElement>("#apparel");
+    if (collection) {
+      collection.open = true;
+      collection.scrollIntoView();
+    }
+  }
+
+  useEffect(() => {
+    if (window.location?.hash === "#apparel") openCollection();
+  }, []);
+
   function clearFilters() {
     setCategory("all");
     setStatus("all");
@@ -178,10 +246,7 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
   }
 
   function toggle(id: string, selected: boolean) {
-    const ids = new Set(progress.checked);
-    if (selected) ids.add(id);
-    else ids.delete(id);
-    save({ ...progress, checked: [...ids] });
+    save(updateCheck(progress, id, selected));
     setNotice("");
   }
 
@@ -200,10 +265,11 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
     try {
       if (file.size > maxBackupBytes) throw new Error("Backup too large");
       const next = parseBackup(await file.text());
-      if (!window.confirm(text.confirm(next))) return;
+      const count = categoryProgress("all", new Set(next.checked)).current;
+      if (!window.confirm(text.confirm(next, count))) return;
       save(next, true);
       clearFilters();
-      setNotice(backup.importDone(next.checked.length));
+      setNotice(backup.importDone(count));
     } catch {
       setNotice(text.importError);
     } finally {
@@ -221,7 +287,11 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
               <span>{metrics[key].title}</span>
               <strong>{loading ? "—" : current}<small> / {total}</small></strong>
               <progress aria-label={labels.progressLabel(metrics[key].title)} max={total} value={current} />
-              <p>{metrics[key].note}</p>
+              <p>{key === "apparel" ?
+                <a className={styles.collectionLink} href="#apparel" onClick={() => {
+                  clearFilters();
+                  window.requestAnimationFrame(openCollection);
+                }}>{metrics[key].note}</a> : metrics[key].note}</p>
             </div>
           );
         })}
@@ -269,7 +339,7 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
           </div>
           <div id="reward-results" className={common.groupList} ref={results} aria-describedby="reward-accordion-help">
             {groups.map(group => {
-              const done = group.items.filter(item => checked.has(item.id)).length;
+              const done = group.items.filter(item => isChecked(checked, item.id)).length;
               return (
                 <details className={common.rewardGroup} id={group.id} key={group.id} suppressHydrationWarning>
                   <summary className={common.groupHeading}>
@@ -282,15 +352,19 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
                     <p className={common.groupDescription}>{group.intro[language]}</p>
                     {group.id === "drops" && <a className={common.groupLink} href={sources.inventory} target="_blank" rel="noopener noreferrer">{backup.inventory} ↗</a>}
                     {group.id === "bosses" && <a className={common.groupLink} href={sources.stream} target="_blank" rel="noopener noreferrer">{text.recap} ↗</a>}
-                    {group.id === "apparel" && <ApparelCount language={language} disabled={busy} count={progress.apparel}
-                      onChange={apparel => { save({ ...progress, apparel }); setNotice(""); }} />}
-                    <div className={common.cards}>
+                    {group.id === "apparel" ? <>
+                      <ApparelCount language={language} disabled={busy} count={progress.apparel} identified={identifiedApparel(checked)}
+                        onChange={apparel => { save({ ...progress, apparel }); setNotice(""); }} />
+                      <ApparelList visible={group.visible} checked={checked} language={language} disabled={busy} onToggle={toggle} />
+                    </> : <div className={common.cards}>
                       {group.visible.map(item => {
                         const kind = item.kind ?? group.kind;
-                        const selected = checked.has(item.id);
+                        const selected = isChecked(checked, item.id);
+                        const linked = linkedToClaim(checked, item.id);
                         const task = kind === "task" || kind === "bounty";
                         const action = kind === "owned" ? text.gear : task ? text.task : text.claim;
-                        const doneLabel = kind === "owned" ? labels.owned : task ? labels.completed : labels.received;
+                        const doneLabel = linked ? (checked.has(item.id) ? text.linkedAndOwned : text.linked)
+                          : kind === "owned" ? labels.owned : task ? labels.completed : labels.received;
                         const name = item.name[language];
                         const inputId = "check-" + item.id;
                         return (
@@ -299,18 +373,21 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
                             {language === "ko" && name !== item.name.en && <span className={styles.english} lang="en">{item.name.en}</span>}
                             <span className={common.itemTag}>{item.tag[language]}</span>
                             <p className={common.detail}>{item.detail[language]}</p>
+                            {item.id === "hunter-mask" && <a className={common.groupLink} href={sources.hunter}
+                              target="_blank" rel="noopener noreferrer">{text.hunterSource} ↗</a>}
                             <div className={`${common.checkBlock} ${item.picture ? common.withImage : ""}`}>
-                              <label className={`${common.check} ${selected ? common.checked : ""}`}>
-                                <input id={inputId} type="checkbox" disabled={busy} checked={selected}
+                              <label className={`${common.check} ${selected ? common.checked : ""} ${linked ? styles.linked : ""}`}>
+                                <input id={inputId} type="checkbox" disabled={busy || linked} checked={selected}
+                                  aria-describedby={linked ? inputId + "-status" : undefined}
                                   aria-label={labels.checkLabel(group.title[language], name, action)} onChange={event => toggle(item.id, event.target.checked)} />
-                                <span>{action}<small aria-hidden="true">{selected ? doneLabel : labels.unchecked}</small></span>
+                                <span>{action}<small id={inputId + "-status"} aria-hidden={!linked}>{selected ? doneLabel : labels.unchecked}</small></span>
                               </label>
                               {item.picture && <RewardImage item={item} language={language} />}
                             </div>
                           </article>
                         );
                       })}
-                    </div>
+                    </div>}
                   </div>
                 </details>
               );

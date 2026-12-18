@@ -22,11 +22,16 @@ const copy = {
       "현상수배 밖에서 한파 추종자와 이벤트 보스를 처치해 극광 열쇠를 모으세요. 헤이븐에서 의류·장비 상자를 열거나 커뮤니티 상자에 기부할 수 있습니다.",
       "냉각 장치 20개와 일일 열쇠 획득 보너스는 매일 한국시간 오후 5시에 초기화됩니다. 프리미엄 크레디트로 구매한 의류 열쇠의 미사용분은 종료 후 크레디트로 돌아옵니다.",
       "장비 상자에서 시즌 특급은 25%, 특별 네임드는 20%, 시즌 네임드는 30%입니다. 렉싱턴 등 개별 장비의 확률은 공개되지 않았습니다.",
-      "일반 Blizzard 7%, 프로토타입 Blizzard 1%, 프로토타입 장비 세트 1%, 프로토타입 시즌 네임드 1%, 장비 모듈 10%, 스킬 모듈 5%입니다.",
+      "일반 블리자드 7%, 프로토타입 블리자드 1%, 프로토타입 장비 세트 1%, 프로토타입 시즌 네임드 1%, 장비 모듈 10%, 스킬 모듈 5%입니다.",
       "보물 상자에는 일반 특급, 에이스 & 에이트 프로토타입, 과거 겨울 외형, 화이트 터스크 전문화 무기 스킨, 드론 시각 효과와 팔 휘장도 나올 수 있어요.",
     ],
-    links: { event: "Ubisoft 극광 공지", festival: "서바이벌 축제 접속 보상", stream: "이벤트 방송 정리", campaign: "트위치 일정·이미지", steam: "Steam 공식 이미지", weapons: "무기 외형 · SHD Intel" },
-    credit: "팬이 만든 비공식 가이드입니다. 한글 이름을 확인하지 못한 보상은 영문명으로 표시합니다. 게임 이미지와 상표의 권리는 각 권리자에게 있습니다.",
+    links: {
+      event: "Ubisoft 극광 공지", festival: "서바이벌 축제 접속 보상", stream: "이벤트 방송 정리", twitch: "Ubisoft 드롭스 안내",
+      campaign: "트위치 일정·이미지", steam: "Steam 공식 이미지", weapons: "무기 외형 · SHD Intel", skins: "의상·스킨 외형 · SHD Intel",
+      expedition: "원정 휘장 · 디비전 공식 계정", mask: "겨울의 마스크 팩 · Ubisoft", hunter: "헌터 보상 공략 · Gamerch",
+      bounty: "현상수배 진행 후기", bountyFinal: "최종 현상수배 후기",
+    },
+    credit: "팬이 만든 비공식 가이드입니다. 게임에서 한국어 이름을 확인하지 못한 의상·무기와 현상수배는 영문을 읽은 이름이나 국내 이용자 표현을 사용했어요. 게임 이미지와 상표의 권리는 각 권리자에게 있습니다.",
   },
   en: {
     title: "The Division 2: Polar Light Winter Event Reward Checklist",
@@ -44,7 +49,12 @@ const copy = {
       "Other drops include Blizzard (7%), Prototype Blizzard (1%), Prototype Gear Sets (1%), Prototype seasonal Named items (1%), Gear Mods (10%) and Skill Mods (5%).",
       "Treasury Caches can also contain general Exotics, Prototype Aces & Eights gear, returning winter cosmetics, White Tusk specialization weapon skins, Drone VFX and arm patches.",
     ],
-    links: { event: "Ubisoft event announcement", festival: "Survive Fest login reward", stream: "Event stream recap", campaign: "Twitch campaign and images", steam: "Official Steam artwork", weapons: "Weapon renders · SHD Intel" },
+    links: {
+      event: "Ubisoft event announcement", festival: "Survive Fest login reward", stream: "Event stream recap", twitch: "Ubisoft Twitch Drops guide",
+      campaign: "Twitch campaign and images", steam: "Official Steam artwork", weapons: "Weapon renders · SHD Intel", skins: "Cosmetic renders · SHD Intel",
+      expedition: "Expedition Patch · The Division", mask: "Brumal Mask Pack · Ubisoft Korea", hunter: "Hunter reward guide · Gamerch",
+      bounty: "Bounty chain report (Korean)", bountyFinal: "Final bounty report (Korean)",
+    },
     credit: "An unofficial fan guide. Game artwork and trademarks belong to their respective owners.",
   },
 };

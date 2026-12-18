@@ -5,5 +5,12 @@ export const sources = {
   campaign: "https://ttvdrops.lovinator.space/twitch/campaigns/6fec884b-eebd-455d-a332-0ee84beb930a/",
   inventory: "https://www.twitch.tv/drops/inventory",
   weapons: "https://shd.gg/d2/weapons",
+  skins: "https://shd.gg/d2/skins",
+  expedition: "https://x.com/TheDivisionGame/status/2132158609547039172",
+  hunter: "https://gamerch.com/td2/1042701",
+  mask: "https://store.ubisoft.com/kr/6ac3f4b766374d3822c72890.html",
+  bounty: "https://gall.dcinside.com/mgallery/board/view/?id=td2&no=419914&page=1",
+  bountyFinal: "https://gall.dcinside.com/mgallery/board/view/?id=td2&no=419967&page=1",
+  twitch: "https://www.ubisoft.com/en-us/game/the-division/the-division-2/news-updates/5ypyDvJjg2dV5jYquXHtty/the-division-2-polar-light-event-twitch-drops",
   steam: "https://store.steampowered.com/news/app/2221490/view/1852363463725194",
 };
