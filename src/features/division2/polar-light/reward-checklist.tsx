@@ -7,7 +7,7 @@ import { checklistCopy } from "../central-park/copy";
 import { getRewardCopy } from "../red-moon/copy";
 import common from "../red-moon/red-moon.module.css";
 import styles from "./polar-light.module.css";
-import { apparelSections, categories, type Item } from "./rewards";
+import { apparelCompletion, apparelSections, bossSections, categories, type Item } from "./rewards";
 import { sources } from "./sources";
 import {
   apparelTotal, categoryProgress, eventId, filterGroups, identifiedApparel, isChecked, linkedToClaim, maxBackupBytes, parseBackup,
@@ -24,8 +24,9 @@ const copy = {
     countHelp: (count: number) => `체크한 ${count}종을 포함한 전체 수량을 입력하세요. 최대 42종까지 기록할 수 있어요.`,
     importError: "극광 체크리스트에서 저장한 64KB 이하의 JSON 백업을 선택하세요.",
     confirm: (p: Progress, count: number) => `백업으로 현재 기록을 교체할까요? 전체 체크 ${count}개, 의류 수집 ${p.apparel}종입니다.`,
-    source: { steam: "Steam 공식 공지", campaign: "트위치 캠페인", weapons: "무기 외형 · SHD Intel", skins: "아이템 외형 · SHD Intel", expedition: "디비전 공식 행사 안내" },
-    hunterSource: "헌터 보상 공략", hunterArt: "헌터 공식 이미지",
+    source: { steam: "Steam 공식 공지", campaign: "트위치 캠페인", weapons: "무기 외형 · SHD Intel", skins: "아이템 외형 · SHD Intel", expedition: "디비전 공식 행사 안내", capture: "사용자 제공 인게임 캡처", schematicIcons: "설계도 분류 아이콘 · 인벤토리 원본 보기" },
+    hunterSource: "헌터 보상 공략", hunterArt: "헌터 공식 이미지", viewModel: "3D로 보기 · SHD Intel",
+    schematicSource: "설계도 이름과 획득처",
     claim: "보상 수령", task: "완료 확인", gear: "장비 보유", recap: "이벤트 방송 정리",
   },
   en: {
@@ -37,8 +38,9 @@ const copy = {
     countHelp: (count: number) => `Enter your total including the ${count} checked items, up to 42.`,
     importError: "Select a Polar Light JSON backup no larger than 64 KB.",
     confirm: (p: Progress, count: number) => `Replace your progress with this backup? It contains ${count} checks overall and an apparel total of ${p.apparel}.`,
-    source: { steam: "Steam announcement", campaign: "Twitch campaign", weapons: "Weapon render · SHD Intel", skins: "Item render · SHD Intel", expedition: "Official Survive Fest artwork" },
-    hunterSource: "Hunter reward guide", hunterArt: "Official Hunter artwork",
+    source: { steam: "Steam announcement", campaign: "Twitch campaign", weapons: "Weapon render · SHD Intel", skins: "Item render · SHD Intel", expedition: "Official Survive Fest artwork", capture: "Player-provided in-game screenshot", schematicIcons: "Schematic category icons · View inventory reference" },
+    hunterSource: "Hunter reward guide", hunterArt: "Official Hunter artwork", viewModel: "View in 3D · SHD Intel",
+    schematicSource: "Schematic names and sources",
     claim: "Reward claimed", task: "Completed", gear: "Gear owned", recap: "Event stream recap",
   },
 };
@@ -127,7 +129,9 @@ function RewardImage({ item, language }: { item: Item; language: Division2Langua
   if (!item.picture || failed) return null;
   const { file, source, path } = item.picture;
   const src = `/games/the-division-2/${eventId}/assets/${file}`;
-  const sourceUrl = path ? `${sources[source]}/${path}` : sources[source];
+  const sourceUrl = source === "capture" ? null : path ? `${sources[source]}/${path}` : sources[source];
+  const modelUrl = source === "skins" && path?.startsWith("masks/") ? sources.skinViewer + path : null;
+  const credit = copy[language].source[source];
   const title = item.name[language];
   const text = getRewardCopy(language);
   return (
@@ -135,10 +139,10 @@ function RewardImage({ item, language }: { item: Item; language: Division2Langua
       <button type="button" className={common.imageButton} aria-label={text.imageLabel(title)} aria-haspopup="dialog"
         onClick={() => { setExpanded(true); dialog.current?.showModal(); }}>
         {source === "expedition" ? <span className={styles.patch} style={{ backgroundImage: `url(${src})` }} /> :
-          <Image src={src} alt="" width={54} height={54} unoptimized className={common.thumbnail} onError={() => setFailed(true)} />}
+          <Image src={src} alt="" width={54} height={54} unoptimized className={common.thumbnail} data-source={source} onError={() => setFailed(true)} />}
         <span aria-hidden="true">{text.enlarge}</span>
       </button>
-      <dialog className={`${common.dialog} ${styles.dialog}`} ref={dialog} aria-label={title}
+      <dialog className={`${common.dialog} ${styles.dialog}`} ref={dialog} aria-label={title} data-mask-model={modelUrl ? "" : undefined}
         onClose={() => setExpanded(false)} onClick={event => {
           if (event.target !== event.currentTarget) return;
           const rect = event.currentTarget.getBoundingClientRect();
@@ -151,7 +155,8 @@ function RewardImage({ item, language }: { item: Item; language: Division2Langua
         {expanded && (source === "expedition" ?
           <div className={styles.patch} role="img" aria-label={title} style={{ backgroundImage: `url(${src})` }} /> :
           <Image src={src} alt={title} width={960} height={540} unoptimized loading="eager" data-source={source} />)}
-        <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{copy[language].source[source]} ↗</a>
+        {modelUrl && <a href={modelUrl} target="_blank" rel="noopener noreferrer">{copy[language].viewModel} ↗</a>}
+        {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{credit} ↗</a> : <p>{credit}</p>}
         {item.id === "hunter-mask" && <a href={`/games/the-division-2/${eventId}/assets/hunter.jpg`}
           target="_blank" rel="noopener noreferrer">{copy[language].hunterArt} ↗</a>}
       </dialog>
@@ -220,24 +225,133 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
   const visibleCount = groups.reduce((total, group) => total + group.visible.length, 0);
   const visibleGroupIds = groups.map(group => group.id).join(",");
 
-  function setExpanded(open: boolean) {
-    results.current?.querySelectorAll("details").forEach(group => { group.open = open; });
+  function setExpanded(open: boolean, includeBosses = true) {
+    const selector = includeBosses ? "details" : ":scope > details";
+    results.current?.querySelectorAll<HTMLDetailsElement>(selector).forEach(group => { group.open = open; });
   }
   useEffect(() => {
-    if (category !== "all" || status !== "all" || query.trim()) setExpanded(true);
+    if (status !== "all" || query.trim()) setExpanded(true);
+    else if (category !== "all") setExpanded(true, false);
   }, [category, status, query, visibleGroupIds]);
 
-  function openCollection() {
-    const collection = results.current?.querySelector<HTMLDetailsElement>("#apparel");
-    if (collection) {
-      collection.open = true;
-      collection.scrollIntoView();
-    }
+  function openGroup(id: "apparel" | "bosses", target?: string) {
+    const group = results.current?.querySelector<HTMLDetailsElement>(`#${id}`);
+    if (!group) return;
+    group.open = true;
+    const section = target ? group.querySelector<HTMLDetailsElement>(`#${target}`) : null;
+    if (section) section.open = true;
+    (section ?? group).scrollIntoView();
   }
 
   useEffect(() => {
-    if (window.location?.hash === "#apparel") openCollection();
+    const hash = window.location?.hash;
+    if (hash === "#apparel" || hash === "#apparel-completion") {
+      openGroup("apparel");
+      if (hash === "#apparel-completion") document.getElementById("apparel-completion")?.scrollIntoView();
+    }
+    const boss = bossSections.find(section => hash === "#" + section.id);
+    if (hash === "#bosses" || hash === "#schematics" || boss) {
+      setCategory("boss");
+      const frame = window.requestAnimationFrame(() => {
+        openGroup("bosses", boss?.id);
+        if (hash === "#schematics") setExpanded(true);
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
   }, []);
+
+  function renderSummary(title: string, done: number, total: number, Heading: "h2" | "h3") {
+    return (
+      <summary className={common.groupHeading}>
+        <Heading>
+          <span className={common.groupTitle}>{title}</span>
+          <span className={common.groupCount}>{labels.groupCount(loading ? "—" : done, total)}</span>
+          <span className={common.groupCaret} aria-hidden="true">⌄</span>
+        </Heading>
+      </summary>
+    );
+  }
+
+  function renderCards(group: (typeof groups)[number], items = group.visible, title = group.title[language]) {
+    const Heading = group.category === "boss" ? "h4" : "h3";
+    return (
+      <div className={group.category === "boss" ? `${common.cards} ${styles.bossCards}` : common.cards}>
+        {items.map(item => {
+          const kind = item.kind ?? group.kind;
+          const selected = isChecked(checked, item.id);
+          const linked = linkedToClaim(checked, item.id);
+          const task = kind === "task" || kind === "bounty";
+          const action = kind === "owned" ? text.gear : task ? text.task : text.claim;
+          const doneLabel = linked ? (checked.has(item.id) ? text.linkedAndOwned : text.linked)
+            : kind === "owned" ? labels.owned : task ? labels.completed : labels.received;
+          const name = item.name[language];
+          const inputId = "check-" + item.id;
+          return (
+            <article key={item.id} className={common.card}>
+              <Heading><label htmlFor={inputId}>{name}</label></Heading>
+              {language === "ko" && name !== item.name.en && <span className={styles.english} lang="en">{item.name.en}</span>}
+              <span className={common.itemTag}>{item.tag[language]}</span>
+              <p className={common.detail}>{item.detail[language]}</p>
+              {item.id === "hunter-mask" && <a className={common.groupLink} href={sources.hunter}
+                target="_blank" rel="noopener noreferrer">{text.hunterSource} ↗</a>}
+              <div className={`${common.checkBlock} ${item.picture ? common.withImage : ""}`}>
+                <label className={`${common.check} ${selected ? common.checked : ""} ${linked ? styles.linked : ""}`}>
+                  <input id={inputId} type="checkbox" disabled={busy || linked} checked={selected}
+                    aria-describedby={linked ? inputId + "-status" : undefined}
+                    aria-label={labels.checkLabel(title, name, action)} onChange={event => toggle(item.id, event.target.checked)} />
+                  <span>{action}<small id={inputId + "-status"} aria-hidden={!linked}>{selected ? doneLabel : labels.unchecked}</small></span>
+                </label>
+                {item.picture && <RewardImage item={item} language={language} />}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function renderApparel(group: (typeof groups)[number]) {
+    const completion = group.visible.filter(item => item.id === apparelCompletion.id);
+    return (
+      <>
+        {group.visible.length > completion.length && <>
+          <ApparelCount language={language} disabled={busy} count={progress.apparel} identified={identifiedApparel(checked)}
+            onChange={apparel => { save({ ...progress, apparel }); setNotice(""); }} />
+          <ApparelList visible={group.visible} checked={checked} language={language} disabled={busy} onToggle={toggle} />
+        </>}
+        {completion.length > 0 && <div id="apparel-completion" className={styles.completionReward}>
+          {renderCards(group, completion, apparelCompletion.tag[language])}
+        </div>}
+      </>
+    );
+  }
+
+  function renderBosses(group: (typeof groups)[number]) {
+    const visible = new Set(group.visible.map(item => item.id));
+    const bosses = bossSections.map(boss => ({
+      ...boss,
+      matches: boss.items.filter(item => visible.has(item.id)),
+      done: boss.items.filter(item => checked.has(item.id)).length,
+    })).filter(boss => boss.matches.length);
+    return (
+      <>
+        {bosses.map(boss => (
+          <details key={boss.id} id={boss.id} className={`${common.rewardGroup} ${styles.bossSection}`} suppressHydrationWarning>
+            {renderSummary(boss.title[language], boss.done, boss.items.length, "h3")}
+            <div className={styles.bossContent}>
+              <p className={common.groupDescription}>{boss.intro[language]}</p>
+              {renderCards(group, boss.matches, boss.title[language])}
+            </div>
+          </details>
+        ))}
+        <div className={styles.bossNotes}>
+          <p>{group.intro[language]}</p>
+          <a className={common.groupLink} href={sources.schematics} target="_blank" rel="noopener noreferrer">{text.schematicSource} ↗</a>
+          {bosses.some(boss => boss.id === "drifa") && <a className={common.groupLink} href={sources.stream} target="_blank" rel="noopener noreferrer">{text.recap} ↗</a>}
+        </div>
+      </>
+    );
+  }
 
   function clearFilters() {
     setCategory("all");
@@ -290,7 +404,7 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
               <p>{key === "apparel" ?
                 <a className={styles.collectionLink} href="#apparel" onClick={() => {
                   clearFilters();
-                  window.requestAnimationFrame(openCollection);
+                  window.requestAnimationFrame(() => openGroup("apparel"));
                 }}>{metrics[key].note}</a> : metrics[key].note}</p>
             </div>
           );
@@ -342,52 +456,11 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
               const done = group.items.filter(item => isChecked(checked, item.id)).length;
               return (
                 <details className={common.rewardGroup} id={group.id} key={group.id} suppressHydrationWarning>
-                  <summary className={common.groupHeading}>
-                    <h2><span className={common.groupTitle}>{group.title[language]}</span>
-                      <span className={common.groupCount}>{labels.groupCount(loading ? "—" : done, group.items.length)}</span>
-                      <span className={common.groupCaret} aria-hidden="true">⌄</span>
-                    </h2>
-                  </summary>
+                  {renderSummary(group.title[language], done, group.items.length, "h2")}
                   <div className={common.groupContent}>
-                    <p className={common.groupDescription}>{group.intro[language]}</p>
+                    {group.id !== "bosses" && <p className={common.groupDescription}>{group.intro[language]}</p>}
                     {group.id === "drops" && <a className={common.groupLink} href={sources.inventory} target="_blank" rel="noopener noreferrer">{backup.inventory} ↗</a>}
-                    {group.id === "bosses" && <a className={common.groupLink} href={sources.stream} target="_blank" rel="noopener noreferrer">{text.recap} ↗</a>}
-                    {group.id === "apparel" ? <>
-                      <ApparelCount language={language} disabled={busy} count={progress.apparel} identified={identifiedApparel(checked)}
-                        onChange={apparel => { save({ ...progress, apparel }); setNotice(""); }} />
-                      <ApparelList visible={group.visible} checked={checked} language={language} disabled={busy} onToggle={toggle} />
-                    </> : <div className={common.cards}>
-                      {group.visible.map(item => {
-                        const kind = item.kind ?? group.kind;
-                        const selected = isChecked(checked, item.id);
-                        const linked = linkedToClaim(checked, item.id);
-                        const task = kind === "task" || kind === "bounty";
-                        const action = kind === "owned" ? text.gear : task ? text.task : text.claim;
-                        const doneLabel = linked ? (checked.has(item.id) ? text.linkedAndOwned : text.linked)
-                          : kind === "owned" ? labels.owned : task ? labels.completed : labels.received;
-                        const name = item.name[language];
-                        const inputId = "check-" + item.id;
-                        return (
-                          <article key={item.id} className={common.card}>
-                            <h3><label htmlFor={inputId}>{name}</label></h3>
-                            {language === "ko" && name !== item.name.en && <span className={styles.english} lang="en">{item.name.en}</span>}
-                            <span className={common.itemTag}>{item.tag[language]}</span>
-                            <p className={common.detail}>{item.detail[language]}</p>
-                            {item.id === "hunter-mask" && <a className={common.groupLink} href={sources.hunter}
-                              target="_blank" rel="noopener noreferrer">{text.hunterSource} ↗</a>}
-                            <div className={`${common.checkBlock} ${item.picture ? common.withImage : ""}`}>
-                              <label className={`${common.check} ${selected ? common.checked : ""} ${linked ? styles.linked : ""}`}>
-                                <input id={inputId} type="checkbox" disabled={busy || linked} checked={selected}
-                                  aria-describedby={linked ? inputId + "-status" : undefined}
-                                  aria-label={labels.checkLabel(group.title[language], name, action)} onChange={event => toggle(item.id, event.target.checked)} />
-                                <span>{action}<small id={inputId + "-status"} aria-hidden={!linked}>{selected ? doneLabel : labels.unchecked}</small></span>
-                              </label>
-                              {item.picture && <RewardImage item={item} language={language} />}
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>}
+                    {group.id === "apparel" ? renderApparel(group) : group.id === "bosses" ? renderBosses(group) : renderCards(group)}
                   </div>
                 </details>
               );

@@ -149,6 +149,19 @@ function mount(session, language) {
   flush();
   return {
     checkbox,
+    preview(title) {
+      const label = rewardLabels.imageLabel(title);
+      const button = element(node => node.type === "button" && node.props["aria-label"] === label, label);
+      const [thumbnail] = elements(node => node.type === "img", button);
+      button.props.onClick();
+      flush();
+      const dialog = element(node => node.type === "dialog" && node.props["aria-label"] === title, title);
+      const [image] = elements(node => node.type === "img", dialog);
+      const links = elements(node => node.type === "a", dialog).map(node => node.props.href);
+      dialog.props.onClose();
+      flush();
+      return { thumbnail: thumbnail.props.src, image: image.props.src, links };
+    },
     check(id, checked = true) {
       const input = checkbox(id);
       assert.equal(input.props.disabled, false);
@@ -156,10 +169,41 @@ function mount(session, language) {
       input.props.onChange({ target, currentTarget: target });
       flush();
     },
-    checkboxIds() { return elements(isCheckbox).map(node => node.props.id); },
-    apparelIds() {
-      const group = element(node => node.props.id === "apparel", "apparel group");
-      return elements(isCheckbox, group).map(node => node.props.id);
+    checkboxIds(groupId) {
+      const scope = groupId ? element(node => node.props.id === groupId, `${groupId} group`) : tree;
+      return elements(isCheckbox, scope).map(node => node.props.id);
+    },
+    bossSectionIds() {
+      const bosses = element(node => node.type === "details" && node.props.id === "bosses", "boss group");
+      const sections = elements(node => node.type === "details" && node !== bosses, bosses);
+      assert.equal(elements(node => node.type === "a" && node.props.href?.startsWith("#"), bosses).length, 0);
+      for (const section of sections) assert.equal(Boolean(section.props.open), false);
+      return sections.map(section => section.props.id);
+    },
+    assertBossCount(id, checked, total) {
+      const section = element(node => node.type === "details" && node.props.id === id, `${id} boss`);
+      const summaries = elements(node => node.type === "summary", section);
+      assert.equal(summaries.length, 1, `Expected one summary for ${id}`);
+      const headings = elements(node => node.type === "h3", summaries[0]);
+      assert.equal(headings.length, 1, `Expected one summary heading for ${id}`);
+      const [heading] = headings;
+      const boss = rewards.bossSections.find(boss => boss.id === id);
+      const title = boss.title[language];
+      assert.ok([heading.children].flat().includes(title) ||
+        elements(node => node.children === title, heading).length === 1, `Expected '${title}' for ${id}`);
+      const count = rewardLabels.groupCount(checked, total);
+      assert.equal(elements(node => node.children === count, heading).length, 1, `Expected '${count}' for ${id}`);
+      assert.equal(elements(node => node.children === "⌄" && node.props["aria-hidden"], heading).length, 1);
+    },
+    filterStatus(value) {
+      const input = element(node => node.type === "select", "claim status");
+      input.props.onChange({ target: { value } });
+      flush();
+    },
+    search(value) {
+      const input = element(node => node.type === "input" && node.props.type === "search", "reward search");
+      input.props.onChange({ target: { value } });
+      flush();
     },
     apparelCount() {
       const label = rewardLabels.progressLabel(rewardLabels.stats.apparel.title);
@@ -191,12 +235,12 @@ test("Polar Light keeps old checks and apparel totals when naming items and movi
 
   const korean = mount(source, "ko");
   const checkboxIds = korean.checkboxIds();
-  const apparelIds = korean.apparelIds();
+  const apparelIds = korean.checkboxIds("apparel");
   assert.equal(checkboxIds.length, 98);
   assert.equal(new Set(checkboxIds).size, 98);
-  assert.equal(apparelIds.length, 42);
+  assert.equal(apparelIds.length, 43);
   const expectedApparelIds = Array.from(rewards.apparelSections.flatMap(section => section.items), item => `check-${item.id}`);
-  assert.deepEqual(apparelIds.sort(), expectedApparelIds.sort());
+  assert.deepEqual(apparelIds, [...expectedApparelIds, "check-apparel-trophy"]);
   assert.ok(apparelIds.includes(`check-${apparel}`));
   for (const id of legacy.checked) assert.equal(korean.checkbox(id).props.checked, true, id);
   assert.equal(korean.checkbox(apparel).props.checked, false);
@@ -225,6 +269,125 @@ test("Polar Light keeps old checks and apparel totals when naming items and movi
   const restoredKorean = mount(destination, "ko");
   for (const id of updated.checked) assert.equal(restoredKorean.checkbox(id).props.checked, true, id);
   assert.equal(restoredKorean.apparelCount(), 3);
+});
+
+test("the completion trophy stays in apparel without changing the cache collection count", () => {
+  const session = createSession();
+  const korean = mount(session, "ko");
+  korean.check("apparel-calor-gloves");
+  korean.search("의류 수집 완료 보상");
+  assert.deepEqual(korean.checkboxIds("apparel"), ["check-apparel-trophy"]);
+  korean.check("apparel-trophy");
+  assert.equal(korean.apparelCount(), 1);
+  const english = mount(session, "en");
+  assert.equal(english.checkbox("apparel-trophy").props.checked, true);
+  assert.equal(english.apparelCount(), 1);
+  english.filterStatus("unchecked");
+  assert.equal(english.checkboxIds("apparel").length, 41);
+  assert.equal(english.checkboxIds("apparel").includes("check-apparel-trophy"), false);
+  english.filterStatus("checked");
+  assert.deepEqual(english.checkboxIds("apparel"), ["check-apparel-calor-gloves", "check-apparel-trophy"]);
+});
+
+test("Polar Light groups rewards by boss and keeps existing checks across languages and backup restore", async () => {
+  const source = createSession();
+  const storageKey = "division2-polar-light-2026-local-v1";
+  const legacy = { eventId: "polar-light-2026", version: 1, checked: ["drifa-mask", "armor-brand", "skill-set"], apparel: 0 };
+  source.records.set(storageKey, JSON.stringify(legacy));
+  const expectedGroups = {
+    drifa: ["drifa-mask", "weapon-set", "weapon-brand", "unleashed-drone", "unleashed-patch"],
+    jokull: ["jokull-patch", "armor-set", "armor-brand"],
+    coldblooded: ["hunter-mask", "skill-set", "skill-brand"],
+  };
+
+  function assertBossRewards(page, headgearName, checked) {
+    assert.deepEqual(page.bossSectionIds(), Object.keys(expectedGroups));
+    assert.equal(page.checkboxIds("bosses").length, 11);
+    for (const [groupId, ids] of Object.entries(expectedGroups)) {
+      assert.deepEqual(page.checkboxIds(groupId).sort(), ids.map(id => `check-${id}`).sort());
+      for (const id of ids) assert.equal(page.checkbox(id).props.checked, checked.includes(id), id);
+      page.assertBossCount(groupId, ids.filter(id => checked.includes(id)).length, ids.length);
+    }
+    assert.ok(page.checkbox("drifa-mask").props["aria-label"].includes(headgearName));
+  }
+
+  function assertSchematicPreviews(page, language) {
+    const items = rewards.groups.flatMap(group => group.items);
+    for (const attribute of ["weapon", "armor", "skill"]) {
+      for (const [kind, file] of [["set", "gear-set-schematic.svg"], ["brand", "brand-set-schematic.svg"]]) {
+        const item = items.find(item => item.id === `${attribute}-${kind}`);
+        const url = `/games/the-division-2/polar-light-2026/assets/${file}`;
+        assert.deepEqual(page.preview(item.name[language]), {
+          thumbnail: url, image: url, links: ["https://i.imgur.com/IHSHTrC.png"],
+        }, item.id);
+      }
+    }
+  }
+
+  const korean = mount(source, "ko");
+  assertSchematicPreviews(korean, "ko");
+  assertBossRewards(korean, "드리파 언리시드 헤드기어", legacy.checked);
+  korean.check("weapon-set");
+  assert.equal(korean.checkbox("weapon-brand").props.checked, false);
+  const updated = { ...legacy, checked: [...legacy.checked, "weapon-set"] };
+  assertBossRewards(korean, "드리파 언리시드 헤드기어", updated.checked);
+  assert.deepEqual(JSON.parse(source.records.get(storageKey)), updated);
+
+  const english = mount(source, "en");
+  assertSchematicPreviews(english, "en");
+  assertBossRewards(english, "Drífa Unleashed Headgear", updated.checked);
+  english.exportBackup();
+  assert.equal(source.downloads.length, 1);
+  const raw = await source.downloads[0].blob.text();
+  assert.deepEqual(JSON.parse(raw), updated);
+
+  const destination = createSession();
+  await mount(destination, "en").importBackup(raw);
+  assert.equal(destination.confirmations.length, 1);
+  assertBossRewards(mount(destination, "ko"), "드리파 언리시드 헤드기어", updated.checked);
+});
+
+test("mask previews share the model image and link to the matching 3D viewer in both languages", () => {
+  for (const language of ["ko", "en"]) {
+    const page = mount(createSession(), language);
+    for (const item of rewards.groups.flatMap(group => group.items)) {
+      const picture = item.picture;
+      if (!picture?.path?.startsWith("masks/")) continue;
+      const preview = page.preview(item.name[language]);
+      assert.equal(preview.thumbnail, "/games/the-division-2/polar-light-2026/assets/" + picture.file);
+      assert.equal(preview.image, preview.thumbnail);
+      assert.ok(preview.links.includes("https://shd.gg/d2/viewer?item=skin:" + picture.path));
+      assert.ok(preview.links.includes("https://shd.gg/d2/skins/" + picture.path));
+      assert.equal(page.checkbox(item.id).props.checked, false);
+    }
+    assert.deepEqual(page.preview(language === "ko" ? "요쿨" : "Jökull Arm Patch").links, []);
+  }
+});
+
+test("Polar Light shows only matching bosses inside the boss group while searching", () => {
+  const page = mount(createSession(), "ko");
+  const allBosses = ["drifa", "jokull", "coldblooded"];
+  assert.deepEqual(page.bossSectionIds(), allBosses);
+
+  page.search("jokull");
+  assert.deepEqual(page.bossSectionIds(), ["jokull"]);
+  assert.deepEqual(page.checkboxIds("bosses").sort(), ["check-armor-brand", "check-armor-set", "check-jokull-patch"]);
+
+  page.search("드리파");
+  assert.deepEqual(page.bossSectionIds(), ["drifa"]);
+  assert.equal(page.checkboxIds("bosses").length, 5);
+
+  page.search("");
+  assert.deepEqual(page.bossSectionIds(), allBosses);
+  assert.equal(page.checkboxIds("bosses").length, 11);
+
+  page.check("armor-set");
+  page.filterStatus("checked");
+  assert.deepEqual(page.bossSectionIds(), ["jokull"]);
+  assert.deepEqual(page.checkboxIds("bosses"), ["check-armor-set"]);
+  page.filterStatus("unchecked");
+  assert.deepEqual(page.bossSectionIds(), allBosses);
+  assert.equal(page.checkboxIds("bosses").length, 10);
 });
 
 test("Polar Light restores automatic and manual ownership without turning either into the other", async () => {

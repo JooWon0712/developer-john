@@ -5,18 +5,19 @@ const text = (ko: string, en: string): Text => ({ ko, en });
 
 export const categories = {
   all: text("전체 항목", "All items"),
-  bounty: text("현상수배·프로젝트", "Bounties & projects"),
-  boss: text("보스·설계도", "Bosses & schematics"),
-  donation: text("접속·기부", "Login & donations"),
-  apparel: text("의류 상자", "Apparel caches"),
-  extras: text("완성·구매 외형", "Bonus & paid"),
   twitch: text("트위치 드롭스", "Twitch Drops"),
+  login: text("접속 보상", "Login rewards"),
+  bounty: text("현상수배·프로젝트", "Bounties & projects"),
+  boss: text("보스", "Bosses"),
+  donation: text("기부 보상", "Donation rewards"),
+  apparel: text("의류 상자·완료 보상", "Apparel & completion reward"),
+  extras: text("프리미엄 번들 마스크", "Premium Bundle Mask"),
   gear: text("무기·장비 보유", "Weapons & gear"),
 };
 
 type Category = Exclude<keyof typeof categories, "all">;
 type Kind = "bounty" | "task" | "reward" | "owned" | "related" | "optional" | "collection";
-type Picture = { file: string; source: "steam" | "campaign" | "weapons" | "skins" | "expedition"; path?: string };
+type Picture = { file: string; source: "steam" | "campaign" | "weapons" | "skins" | "expedition" | "capture" | "schematicIcons"; path?: string };
 export type Item = {
   id: string;
   name: Text;
@@ -109,6 +110,16 @@ export const apparelSections: { title: Text; items: Item[] }[] = [
   },
 ];
 
+// The trophy is claimed separately and is never one of the 42 cache items.
+export const apparelCompletion: Item = {
+  id: "apparel-trophy", kind: "reward",
+  name: text("드리파 백팩 장식", "Drífa Backpack Trophy"),
+  tag: text("의류 수집 완료 보상", "Apparel completion reward"),
+  detail: text("의류 상자 42종을 모두 모은 뒤 보라색 결정이 달린 백팩 장식을 직접 받으면 체크하세요.",
+    "After collecting all 42 apparel cache items, check this when you claim the backpack trophy with a purple crystal."),
+  picture: skin("backpack-trophies", "drifa"),
+};
+
 const donations: [number, Text, Picture?][] = [
   [10, text("요쿨 장화", "Jökull Boots"), skin("shoes", "jokull-boots")],
   [20, text("중첩 브로커", "Stack Broker"), weapon("stack")],
@@ -143,11 +154,34 @@ const owned: Gear[] = [
 ];
 export const gearClaims = new Map(owned.map(([id, claimId]) => ["owned-" + id, claimId]));
 
-const schematics: [string, Text, Text][] = [
-  ["armor", text("방어도", "Armor"), text("요쿨", "Jökull")],
-  ["weapon", text("무기 대미지", "Weapon Damage"), text("드리파", "Drífa")],
-  ["skill", text("스킬 등급", "Skill Tier"), text("이벤트 보스", "Event bosses")],
-];
+const cores = {
+  weapon: text("무기 대미지", "Weapon Damage"),
+  armor: text("방어도", "Armor"),
+  skill: text("스킬 등급", "Skill Tier"),
+};
+
+const schematicIcons = {
+  gear: { file: "gear-set-schematic.svg", source: "schematicIcons" },
+  brand: { file: "brand-set-schematic.svg", source: "schematicIcons" },
+} satisfies Record<string, Picture>;
+
+function coreSchematics(id: keyof typeof cores): Item[] {
+  const core = cores[id];
+  const target = core.ko + (id === "skill" ? "으로" : "로");
+  return [
+    item(id + "-set", text(`장비 코어: ${core.ko}`, `Gear Core: ${core.en}`),
+      text("장비 세트용 · 핵심 속성 설계도", "Gear Set · Core schematic"),
+      text(`프로토타입 장비 세트의 핵심 속성을 ${target} 변경합니다.`,
+        `Replaces the core attribute on a Prototype Gear Set piece with ${core.en}.`), schematicIcons.gear),
+    item(id + "-brand", text(`브랜드 코어: ${core.ko}`, `Brand Core: ${core.en}`),
+      text("브랜드 세트용 · 핵심 속성 설계도", "Brand Set · Core schematic"),
+      id === "skill"
+        ? text("심화 레벨 10이 필요해요. 브랜드 세트 장비의 핵심 속성을 스킬 등급 +1.5로 변경합니다.",
+          "Requires Expertise Level 10. Replaces the core attribute on a Brand Set piece with +1.5 Skill Tier.")
+        : text(`프로토타입 브랜드 장비의 핵심 속성을 ${target} 변경합니다.`,
+          `Replaces the core attribute on a Prototype Brand Set piece with ${core.en}.`), schematicIcons.brand),
+  ];
+}
 
 const drops: [string, Text, Text, string][] = [
   ["polar-1", text("극광 팔 휘장 1", "Polar Arm Patch 1"), text("누적 30분", "30 minutes"), "polar1"],
@@ -157,7 +191,83 @@ const drops: [string, Text, Text, string][] = [
   ["weapon", text("극광 무기 스킨", "Polar Light Weapon Skin"), text("누적 4시간", "4 hours"), "weapon"],
 ];
 
+type BossSection = Pick<Group, "id" | "title" | "intro" | "items"> & { alias?: string };
+export const bossSections: BossSection[] = [
+  {
+    id: "drifa",
+    title: text("드리파", "Drífa"),
+    intro: text("로어 맨해튼에서 드리파를 처치하면 마스크와 극광 열쇠를 얻어요. 무기 대미지 설계도는 드리파와 강화 드리파 모두에게서 나올 수 있어요.",
+      "Defeat Drífa in Lower Manhattan for her mask and a Polar Key. Both Drífa and Drífa Unleashed can drop Weapon Damage schematics."),
+    items: [
+      item("drifa-mask", text("드리파 언리시드 헤드기어", "Drífa Unleashed Headgear"), text("특급 마스크", "Exotic mask"),
+        text("의류 메뉴의 마스크 목록에서 푸른 얼음이 얼굴을 덮은 헤드기어를 찾으세요.",
+          "Under Apparel → Masks, look for the headgear with a visor covered in blue ice."),
+        skin("masks", "drifa-unleashed-headgear")),
+      ...coreSchematics("weapon"),
+      item("unleashed-drone", text("극광 드론 시각 효과", "Polar Light Drone VFX"), text("강화 드리파", "Drífa Unleashed"),
+        text("게임 내 밤에 시빅 센터에서 영웅 난이도로 혼자 도전하세요.", "Take on Drífa solo in Civic Center on Heroic at night in the game.")),
+      item("unleashed-patch", text("극광 팔 휘장", "Polar Light Arm Patch"), text("강화 드리파", "Drífa Unleashed"),
+        text("시빅 센터에서 영웅 난이도로 혼자 강화 드리파를 처치하세요.", "Defeat Drífa Unleashed solo on Heroic in Civic Center.")),
+    ],
+  },
+  {
+    id: "jokull",
+    title: text("요쿨", "Jökull"),
+    intro: text("로어 맨해튼에서 요쿨을 처치하면 휘장과 극광 열쇠를 얻어요. 방어도 설계도 2종은 확률에 따라 나와요.",
+      "Defeat Jökull in Lower Manhattan for his arm patch and a Polar Key. He can also drop Armor schematics."),
+    items: [
+      item("jokull-patch", text("요쿨", "Jökull Arm Patch"), text("의류 · 휘장", "Apparel · Patch"),
+        text("전리품에 ‘요쿨’로 표시되는 팔 휘장이에요. 초록색과 청록색 무늬 아래에 POLAR LIGHT라고 적혀 있어요.",
+          "Look for the black arm patch with a green and teal design above the words POLAR LIGHT."),
+        { file: "jokull-patch.webp", source: "capture" }),
+      ...coreSchematics("armor"),
+    ],
+  },
+  {
+    id: "coldblooded",
+    title: text("냉혈한", "Coldblooded Hunter"),
+    alias: "콜드블러디드 헌터",
+    intro: text("냉혈한을 한 번 처치해 저체온 마스크와 ‘브랜드 코어: 스킬 등급’ 설계도를 함께 얻은 사례가 있어요. 장비 세트용 설계도는 커뮤니티 자료에 나온 별도 보상이에요.",
+      "One Coldblooded kill dropped both the Hypothermia Mask and Brand Core: Skill Tier. The community list also reports Gear Core: Skill Tier as a separate drop."),
+    items: [
+      item("hunter-mask", text("저체온 마스크", "Hypothermia Mask"), text("특급 마스크", "Exotic mask"),
+        text("냉혈한 처치 후 전리품에서 획득하세요. 의류 메뉴의 마스크 목록에서 흰 해골 모양에 검은 고정쇠가 달린 마스크를 찾으세요.",
+          "Loot the mask after defeating Coldblooded. Under Apparel → Masks, look for a white skull with black fasteners. The Coldblooded Mask is a separate cosmetic."),
+        skin("masks", "hypothermia-mask")),
+      ...coreSchematics("skill"),
+    ],
+  },
+];
+
 export const groups: Group[] = [
+  {
+    id: "drops", category: "twitch", kind: "reward",
+    title: text("트위치 드롭스 5종", "Twitch Drops"),
+    intro: text("Ubisoft와 Twitch 계정을 연결하고 12월 18일 00:00부터 24일 23:59까지(한국시간) 드롭스 참여 방송을 시청하세요. 시청 시간을 채울 때마다 트위치 보관함에서 직접 수령하세요.",
+      "Link Ubisoft and Twitch, then watch eligible streams from Dec 18 at 00:00 to Dec 24 at 23:59 KST. Claim each unlocked reward in your Twitch inventory."),
+    items: drops.map(([id, name, time, image]) => item("twitch-" + id, name, time,
+      id === "legacy" ? text("과거 트위치 보상 상자입니다. 개별 확률은 미공개예요.", "Contains past Twitch rewards. Individual drop rates are undisclosed.")
+        : text("트위치 드롭스 보관함에서 수령하세요.", "Claim in your Twitch Drops Inventory."),
+      { file: image + ".png", source: "campaign" })),
+  },
+  {
+    id: "login", category: "login", kind: "reward",
+    title: text("무료 접속 보상", "Free login rewards"),
+    intro: text("두 보상은 각각 해당 기간에 디비전 2에 접속하면 우편함으로 지급됩니다. 극광 수령 수에는 한파 마스크만 포함돼요.",
+      "Check your in-game mailbox after logging in during each event. Only the Cold Weave mask counts toward Polar Light rewards."),
+    items: [
+      item("login-mask", text("한파 마스크", "Cold Weave Mask"), text("극광 · 12월 17일~1월 7일", "Polar Light · Dec 17 – Jan 7"),
+        text("극광 기간에 접속하세요. 공지 본문에는 Cold Weave, 이미지에는 Cold Wave로 표기돼요.", "Log in during Polar Light. The announcement calls it Cold Weave and the artwork says Cold Wave."),
+        { file: "coldWeave.jpg", source: "steam" }),
+      {
+        ...item("login-survive-fest-expedition", text("서바이벌 축제 2026 원정 휘장", "Survive Fest 2026 Expedition Patch"),
+          text("서바이벌 축제 · 12월 10~15일", "Survive Fest · Dec 10–15"),
+          text("이 기간에 접속한 요원에게 축제 종료 후 지급되는 휘장입니다.", "Agents who logged in during Survive Fest receive this patch after the festival."),
+          { file: "survive-fest-2026.jpg", source: "expedition" }),
+        kind: "related",
+      },
+    ],
+  },
   {
     id: "bounties", category: "bounty", kind: "bounty",
     title: text("극광 현상수배 3단계", "Polar Light bounty chain"),
@@ -184,57 +294,14 @@ export const groups: Group[] = [
   },
   {
     id: "bosses", category: "boss", kind: "reward",
-    title: text("이벤트 보스·헌터 외형", "Event boss and Hunter cosmetics"),
-    intro: text("로어 맨해튼 필드에서 드리파와 요쿨을 처치하면 극광 열쇠도 얻습니다. 강화 드리파의 야간 출현과 보상은 이벤트 방송 정리를 참고했어요.",
-      "Drífa and Jökull also drop Polar Keys in the open world. The nighttime encounter and rewards for Drífa Unleashed come from the event stream recap."),
-    items: [
-      item("drifa-mask", text("드리파 마스크", "Drífa Mask"), text("드리파", "Drífa"),
-        text("로어 맨해튼 필드에서 드리파를 처치하세요.", "Defeat Drífa in the Lower Manhattan open world."), skin("masks", "drifa-headgear")),
-      item("jokull-patch", text("요쿨 팔 휘장", "Jökull Arm Patch"), text("요쿨", "Jökull"),
-        text("로어 맨해튼 필드에서 요쿨을 처치하세요.", "Defeat Jökull in the Lower Manhattan open world.")),
-      item("unleashed-drone", text("극광 드론 시각 효과", "Polar Light Drone VFX"), text("강화 드리파", "Drífa Unleashed"),
-        text("게임 내 밤에 시빅 센터에서 영웅 난이도로 혼자 도전하세요.", "Take on Drífa solo in Civic Center on Heroic at night in the game.")),
-      item("unleashed-patch", text("극광 팔 휘장", "Polar Light Arm Patch"), text("강화 드리파", "Drífa Unleashed"),
-        text("시빅 센터에서 영웅 난이도로 혼자 강화 드리파를 처치하세요.", "Defeat Drífa Unleashed solo on Heroic in Civic Center.")),
-      item("hunter-mask", text("저체온증 마스크 (가칭)", "Hypothermia Mask"), text("콜드블러디드 헌터", "Coldblooded Hunter"),
-        text("공개 자료상 콜드블러디드 헌터의 처치 보상으로 추정돼요. 별도 외형인 Coldblooded Mask와 구별하세요. 한국어 인벤토리 이름과 소환 조건은 확인 중입니다.",
-          "Reported as the Coldblooded Hunter drop. Coldblooded Mask is a separate cosmetic. The exact spawn conditions are unconfirmed."),
-        skin("masks", "hypothermia-mask")),
-    ],
-  },
-  {
-    id: "schematics", category: "boss", kind: "reward",
-    title: text("프로토타입 핵심 속성 설계도", "Prototype core attribute schematics"),
-    intro: text("장비 세트용과 브랜드용이 따로 있어요. 6종 모두 고급 장비 설계도 상자와 이벤트 보스에게서 나올 수 있어요. 스킬 등급은 어느 보스가 주는지 공개되지 않았어요.",
-      "Each core has separate Gear Set and Brand Set versions. All six can drop from Advanced Gear Schematic Caches or event bosses. The boss for Skill Tier is unspecified."),
-    items: schematics.flatMap(([id, core, boss]) => [
-      item(id + "-set", text(core.ko + " · 장비 세트용", core.en + " · Gear Set"), boss,
-        text("프로토타입 장비 세트의 핵심 속성을 변경합니다.", "Changes the core attribute of a Prototype Gear Set piece.")),
-      item(id + "-brand", text(core.ko + " · 브랜드용", core.en + " · Brand Set"), boss,
-        text("프로토타입 브랜드 장비의 핵심 속성을 변경합니다.", "Changes the core attribute of a Prototype Brand Set piece.")),
-    ]),
-  },
-  {
-    id: "login", category: "donation", kind: "reward",
-    title: text("무료 접속 보상", "Free login rewards"),
-    intro: text("두 보상은 각각 해당 기간에 디비전 2에 접속하면 우편함으로 지급됩니다. 극광 수령 수에는 한파 마스크만 포함돼요.",
-      "Check your in-game mailbox after logging in during each event. Only the Cold Weave mask counts toward Polar Light rewards."),
-    items: [
-      item("login-mask", text("한파 마스크", "Cold Weave Mask"), text("극광 · 12월 17일~1월 7일", "Polar Light · Dec 17 – Jan 7"),
-        text("극광 기간에 접속하세요. 공지 본문에는 Cold Weave, 이미지에는 Cold Wave로 표기돼요.", "Log in during Polar Light. The announcement calls it Cold Weave and the artwork says Cold Wave."),
-        { file: "coldWeave.jpg", source: "steam" }),
-      {
-        ...item("login-survive-fest-expedition", text("서바이벌 축제 2026 원정 휘장", "Survive Fest 2026 Expedition Patch"),
-          text("서바이벌 축제 · 12월 10~15일", "Survive Fest · Dec 10–15"),
-          text("이 기간에 접속한 요원에게 축제 종료 후 지급되는 휘장입니다.", "Agents who logged in during Survive Fest receive this patch after the festival."),
-          { file: "survive-fest-2026.jpg", source: "expedition" }),
-        kind: "related",
-      },
-    ],
+    title: categories.boss,
+    intro: text("핵심 속성 설계도 6종은 고급 장비 설계도 상자에서도 나와요. ‘브랜드 코어: 스킬 등급’은 게임에서 한국어 이름을 확인했어요. 나머지 5종은 영문명을 번역해 실제 표기와 다를 수 있어요.",
+      "All six core attribute schematics can also drop from Advanced Gear Schematic Caches."),
+    items: bossSections.flatMap(section => section.items),
   },
   {
     id: "personal", category: "donation", kind: "reward",
-    title: text("개인 열쇠 기부", "Personal donation milestones"),
+    title: text("개인 열쇠 기부 보상", "Personal donation milestones"),
     intro: text("헤이븐 이벤트 상인에게 극광 열쇠를 기부하세요. 누적 200개를 기부하면 마지막 보상까지 열려요.",
       "Donate Polar Keys through the Community Cache at Haven. The last personal reward unlocks at 200 keys."),
     items: donations.map(([keys, name, picture]) => item("donate-" + keys, name, text(`누적 ${keys}개`, `${keys} keys total`),
@@ -256,38 +323,19 @@ export const groups: Group[] = [
   },
   {
     id: "apparel", category: "apparel", kind: "collection",
-    title: text("의류 상자 42종", "Apparel Cache · 42 items"),
-    intro: text("극광 열쇠 1개로 중복 없이 외형 1종을 얻어요. 보유한 의상과 마스크, 무기 스킨, 장비 염색을 체크하세요. 무료 보상 38개에는 이 중 프로스티 크람푸스 마스크만 포함됩니다.",
-      "Each Polar Key gives one new item. Check the apparel, mask, weapon skins and gear dyes you own. Only the Frosty Krampus Mask also counts toward the 38 free rewards."),
-    items: apparelSections.flatMap(section => section.items),
-  },
-  {
-    id: "apparel-completion", category: "extras", kind: "reward",
-    title: text("의류 수집 완료 보상", "Apparel completion reward"),
-    intro: text("의류 상자 42종을 모두 모은 뒤 장식을 직접 받으면 체크하세요.", "Check this separately after collecting all 42 items and claiming the trophy."),
-    items: [
-      item("apparel-trophy", text("드리파 백팩 장식", "Drífa Backpack Trophy"), text("42종 수집", "Collect all 42"),
-        text("보라색 결정이 달린 백팩 장식입니다.", "A backpack trophy with a purple crystal."), skin("backpack-trophies", "drifa")),
-    ],
+    title: text("의류 상자 42종 + 보상 1개", "Apparel Cache · 42 items + 1 reward"),
+    intro: text("극광 열쇠 1개로 중복 없이 외형 1종을 얻어요. 42종을 모으면 아래에서 완료 보상을 따로 체크하세요. 무료 보상 38개에는 프로스티 크람푸스 마스크와 드리파 백팩 장식이 포함됩니다.",
+      "Each Polar Key gives one new item. After collecting all 42, track the completion reward separately below. The Frosty Krampus Mask and Drífa Backpack Trophy count toward the 38 free rewards."),
+    items: [...apparelSections.flatMap(section => section.items), apparelCompletion],
   },
   {
     id: "paid", category: "extras", kind: "optional",
-    title: text("프리미엄 번들 마스크", "Premium Bundle Mask"),
+    title: categories.extras,
     intro: text("번들에 포함된 겨울의 마스크는 극광 무료 보상 집계에서 제외됩니다.", "The Brumal Mask is part of a paid bundle and does not count toward free Polar Light rewards."),
     items: [
       item("brumal", text("겨울의 마스크", "Brumal Mask"), text("유료 상품", "Paid bundle"),
         text("프리미엄 크레디트 2,600개를 포함한 1회 구매 상품입니다.", "Included in a one-time offer with 2,600 Premium Credits."), skin("masks", "brumal-mask")),
     ],
-  },
-  {
-    id: "drops", category: "twitch", kind: "reward",
-    title: text("트위치 드롭스 5종", "Twitch Drops"),
-    intro: text("Ubisoft와 Twitch 계정을 연결하고 12월 18일 00:00부터 24일 23:59까지(한국시간) 드롭스 참여 방송을 시청하세요. 시청 시간을 채울 때마다 트위치 보관함에서 직접 수령하세요.",
-      "Link Ubisoft and Twitch, then watch eligible streams from Dec 18 at 00:00 to Dec 24 at 23:59 KST. Claim each unlocked reward in your Twitch inventory."),
-    items: drops.map(([id, name, time, image]) => item("twitch-" + id, name, time,
-      id === "legacy" ? text("과거 트위치 보상 상자입니다. 개별 확률은 미공개예요.", "Contains past Twitch rewards. Individual drop rates are undisclosed.")
-        : text("트위치 드롭스 보관함에서 수령하세요.", "Claim in your Twitch Drops Inventory."),
-      { file: image + ".png", source: "campaign" })),
   },
   {
     id: "treasury", category: "gear", kind: "reward",

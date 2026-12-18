@@ -43,15 +43,41 @@ body:has(article.page) [data-back-to-top] {
 .schedule dl > div + div { margin-top: 20px; }
 
 .english { display: block; color: var(--event-muted); font-size: 11px; margin: -4px 0 8px; }
-.page h3 label { cursor: pointer; }
+.page :is(h3, h4) label { cursor: pointer; }
 .page .linked, .page article:has(.linked) > h3 label { cursor: default; }
 .page .linked:hover { background: transparent; }
 .page .linked input:disabled { cursor: default; opacity: 1; }
+.bossSection + .bossSection { margin-top: 10px; }
+.bossSection > summary { padding: 13px 15px; background: var(--event-panel); }
+.bossSection[open] > summary { background: var(--accent-soft); }
+.bossSection > summary h3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--event-text);
+  font-size: 16px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.bossContent { padding: 4px 14px 14px; }
+.bossCards h4 { margin: 0 0 8px; color: var(--event-text); font-size: 16px; line-height: 1.65; }
+.bossCards > article:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+.bossNotes { margin-top: 14px; color: var(--event-muted); font-size: 11px; line-height: 1.8; }
+.bossNotes p { margin: 0; }
+.bossNotes a + a { margin-inline-start: 18px; }
 .page .dialog { width: min(870px, calc(100% - 32px)); }
 .dialog img { display: block; width: 100%; height: auto; max-height: 64svh; object-fit: contain; margin: 20px auto; background: #0e1720; }
 .dialog img[data-source="campaign"] { max-width: 360px; aspect-ratio: 1; }
-.page .dialog:has(img[data-source="campaign"]) { max-width: 440px; }
+.dialog img[data-source="capture"] { max-width: 224px; border-radius: 13% / 11%; }
+.dialog img[data-source="schematicIcons"] { max-width: 224px; aspect-ratio: 1; background: transparent; }
+:global(html[data-theme="dark"]) .page img[data-source="schematicIcons"] { filter: brightness(0) invert(1); }
+.page .dialog[data-mask-model] { max-width: 540px; }
+.dialog[data-mask-model] img { aspect-ratio: 1; padding: 12px; border-radius: 4px; }
+.page .dialog:has(img[data-source="campaign"], img[data-source="capture"], img[data-source="schematicIcons"]) { max-width: 440px; }
 .dialog a + a { display: inline-block; margin-inline-start: 18px; }
+.dialog[data-mask-model] a { display: inline-block; margin: 0 18px 6px 0; }
 
 /* Frame the Expedition Patch on the left of the official Survive Fest poster. */
 .page .patch {
@@ -86,6 +112,8 @@ body:has(article.page) [data-back-to-top] {
   font-size: 15px;
 }
 .collectionSet h3 span { font-size: 11px; font-weight: 400; }
+.collectionSet + .completionReward { margin-top: 24px; }
+.completionReward article { grid-column: 1 / -1; }
 .pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr)); gap: 8px; }
 .piece {
   display: flex;
@@ -109,6 +137,15 @@ body:has(article.page) [data-back-to-top] {
 @media (max-width: 760px) {
   .page .schedule dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: 16px; }
   .schedule dl > div + div { margin-top: 0; }
+}
+@media (max-width: 600px) {
+  .bossSection > summary { padding: 10px 12px; }
+  .bossSection > summary h3 {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title caret" "count caret";
+    gap: 3px 10px;
+  }
+  .bossContent { padding: 0 10px 10px; }
 }
 @media (max-width: 410px) {
   .page .schedule dl { grid-template-columns: minmax(0, 1fr); gap: 14px; }

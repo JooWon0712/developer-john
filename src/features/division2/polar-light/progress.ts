@@ -1,4 +1,4 @@
-import { apparelSections, gearClaims, groups } from "./rewards";
+import { apparelSections, bossSections, gearClaims, groups } from "./rewards";
 
 // Keep the original standalone checklist's storage and JSON format.
 export const eventId = "polar-light-2026";
@@ -12,6 +12,10 @@ const records = groups.flatMap(group => group.items.map(item => ({
   id: item.id, kind: item.kind ?? group.kind, category: group.category,
 })));
 const validIds = new Set(records.map(record => record.id));
+const bossNames = new Map(bossSections.flatMap(boss => {
+  const names = [boss.title.ko, boss.title.en, boss.alias].join(" ");
+  return boss.items.map(item => [item.id, names] as const);
+}));
 
 // Only direct checks are stored. Derive ownership so removing a claim preserves prior gear.
 export function linkedToClaim(checked: Set<string>, id: string) {
@@ -91,8 +95,9 @@ export function filterGroups(category: string, status: string, query: string, ch
       if (status === "checked" && !selected) return false;
       if (status === "unchecked" && selected) return false;
       if (!terms.length) return true;
-      const fields = [group.title, item.name, item.tag, item.detail];
-      const keywords = normalize(fields.map(field => field.ko + " " + field.en).join(" "));
+      const fields = [group.title, item.name, item.tag, item.detail].flatMap(field => [field.ko, field.en]);
+      if (item.id === "hunter-mask") fields.push("저체온증 마스크 (가칭)");
+      const keywords = normalize([...fields, bossNames.get(item.id)].join(" "));
       return terms.every(term => keywords.includes(term));
     });
     return { ...group, visible };
