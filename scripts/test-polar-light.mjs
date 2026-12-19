@@ -10,23 +10,26 @@ function moduleUrl(name, rewardsUrl) {
 }
 
 const rewardsUrl = moduleUrl("rewards");
-const { groups, categories, apparelSections, bossSections } = await import(rewardsUrl);
+const { groups, categories, apparelSections, bossSections, bountySections, donationSections, loginDropSections } = await import(rewardsUrl);
 const { apparelTotal, categoryProgress, filterGroups, parseBackup, serializeBackup, storageKey, summarizeProgress, updateCheck } =
   await import(moduleUrl("progress", rewardsUrl));
 const items = groups.flatMap(group => group.items);
 const ids = items.map(item => item.id);
+const savedIds = items.filter(item => !item.sharedWith).map(item => item.id);
 
 test("Polar Light counts free claims separately from bounties, prior ownership and apparel", () => {
-  assert.equal(ids.length, 105);
+  assert.equal(ids.length, 108);
+  assert.equal(savedIds.length, 107);
+  assert.ok(items.every(item => !item.sharedWith || savedIds.includes(item.sharedWith)));
   assert.equal(new Set(ids).size, ids.length);
-  const exclude = ["login-survive-fest-expedition", "brumal", "holiday-1", "owned-ravenous", "bounty-1"];
+  const exclude = ["login-survive-fest-expedition", "brumal", "holiday-1", "owned-vindicator", "bounty-1"];
   assert.equal(summarizeProgress({ checked: exclude, apparel: 42 }).reward.current, 0);
   const checked = [...exclude, "login-mask"];
-  assert.deepEqual(categoryProgress("login", new Set(checked)), { current: 2, total: 2 });
+  assert.deepEqual(categoryProgress("login-drops", new Set(checked)), { current: 2, total: 7 });
   assert.deepEqual(categoryProgress("donation", new Set(checked)), { current: 0, total: 13 });
   assert.deepEqual(summarizeProgress({ checked, apparel: 42 }), {
-    reward: { current: 1, total: 45 }, bounty: { current: 1, total: 3 },
-    apparel: { current: 42, total: 42 }, owned: { current: 1, total: 9 },
+    reward: { current: 1, total: 52 }, bounty: { current: 1, total: 3 },
+    apparel: { current: 42, total: 42 }, owned: { current: 1, total: 4 },
   });
   for (const count of Object.values(summarizeProgress({ checked: ids, apparel: 42 }))) {
     assert.equal(count.current, count.total);
@@ -34,21 +37,27 @@ test("Polar Light counts free claims separately from bounties, prior ownership a
 });
 
 test("reward categories and groups follow the event order with separate progress", () => {
-  const checked = new Set(["login-mask", "donate-125", "community-headgear"]);
+  const checked = new Set(["login-mask", "donate-125", "community-headgear", "bounty-1", "unleashed-drone", "holiday-1"]);
   const sections = category => filterGroups(category, "all", "", checked).map(group => group.id);
   assert.deepEqual(Object.keys(categories).map(key => [key, categoryProgress(key, checked).total]), [
-    ["all", 105], ["twitch", 5], ["login", 2], ["bounty", 8], ["boss", 12],
-    ["donation", 13], ["apparel", 43], ["whiteTusk", 6], ["extras", 1], ["gear", 15],
+    ["all", 107], ["projects", 5], ["login-drops", 7], ["bounty", 22], ["boss", 11],
+    ["donation", 13], ["apparel", 43], ["gear", 6], ["extras", 1],
   ]);
   assert.deepEqual(sections("all"), [
-    "drops", "login", "bounties", "projects", "bosses", "personal", "community", "apparel", "white-tusk", "paid",
-    "treasury", "gear-cache", "owned",
+    "projects", "login-drops", "bounty",
+    "bosses", "donation", "apparel", "gear-cache", "owned", "paid",
   ]);
-  assert.deepEqual(sections("twitch"), ["drops"]);
-  assert.deepEqual(sections("login"), ["login"]);
-  assert.deepEqual(sections("donation"), ["personal", "community"]);
-  assert.deepEqual(sections("whiteTusk"), ["white-tusk"]);
-  assert.deepEqual(categoryProgress("login", checked), { current: 1, total: 2 });
+  assert.deepEqual(sections("login-drops"), ["login-drops"]);
+  assert.deepEqual(loginDropSections.map(section => [section.id, section.items.length]), [["login", 2], ["drops", 5]]);
+  assert.deepEqual(sections("donation"), ["donation"]);
+  assert.deepEqual(sections("bounty"), ["bounty"]);
+  assert.deepEqual(bountySections.map(section => section.items.length), [3, 5, 6, 3, 1, 4]);
+  assert.deepEqual(donationSections.map(section => section.items.length), [10, 3]);
+  assert.deepEqual(sections("projects"), ["projects"]);
+  assert.deepEqual(categoryProgress("bounty", checked), { current: 2, total: 22 });
+  assert.deepEqual(categoryProgress("projects", checked), { current: 1, total: 5 });
+  assert.deepEqual(categoryProgress("boss", checked), { current: 0, total: 11 });
+  assert.deepEqual(categoryProgress("login-drops", checked), { current: 1, total: 7 });
   assert.deepEqual(categoryProgress("donation", checked), { current: 2, total: 13 });
 });
 
@@ -98,6 +107,48 @@ test("the in-game Jökull patch keeps its original check separate from armor sch
   assert.equal(summarizeProgress(saved).apparel.current, 0);
 });
 
+test("Cold Cash and the boss share one Coldblooded patch in totals, saved checks and old backups", () => {
+  const boss = "coldblooded-patch";
+  const bounty = "treasury-coldblooded-patch";
+  const empty = { checked: [], apparel: 0 };
+  const fromCache = updateCheck(empty, bounty, true);
+  const legacy = parseBackup(serializeBackup({ checked: [boss], apparel: 0 }));
+  assert.deepEqual(fromCache, legacy);
+  assert.deepEqual(updateCheck(fromCache, boss, true), legacy);
+  assert.deepEqual(updateCheck(legacy, bounty, false), empty);
+  assert.deepEqual(updateCheck(fromCache, boss, false), empty);
+  const checked = new Set(legacy.checked);
+  assert.deepEqual(summarizeProgress(fromCache).reward, { current: 1, total: 52 });
+  for (const [category, total] of [["all", 107], ["bounty", 22], ["boss", 11]]) {
+    assert.deepEqual(categoryProgress(category, checked), { current: 1, total });
+  }
+  for (const [category, id] of [["bounty", bounty], ["boss", boss]]) {
+    const find = status => filterGroups(category, status, "냉혈한 휘장", checked).flatMap(g => g.visible.map(item => item.id));
+    assert.deepEqual(find("checked"), [id]);
+    assert.deepEqual(find("unchecked"), []);
+  }
+});
+
+test("the Cold Cash Krampus patch and Frosty Krampus mask have independent progress", () => {
+  const patch = "krampus-patch";
+  const mask = "frosty-krampus";
+  const find = query => filterGroups("all", "all", query, new Set()).flatMap(g => g.visible.map(item => item.id));
+  assert.deepEqual(find("크람푸스"), [patch, mask]);
+  assert.deepEqual(find("크람푸스 팔 휘장"), [patch]);
+  assert.deepEqual(find("Krampus Arm Patch"), [patch]);
+  assert.deepEqual(find("크람푸스 마스크"), [mask]);
+  const entry = bountySections.find(section => section.id === "treasury-patch").items.find(item => item.id === patch);
+  assert.deepEqual(entry.picture, { file: "krampus-patch.webp", source: "capture" });
+  const justPatch = updateCheck({ checked: [], apparel: 0 }, patch, true);
+  assert.equal(summarizeProgress(justPatch).reward.current, 1);
+  assert.equal(justPatch.apparel, 0);
+  const both = parseBackup(serializeBackup(updateCheck(justPatch, mask, true)));
+  assert.equal(summarizeProgress(both).reward.current, 2);
+  assert.equal(both.apparel, 1);
+  assert.deepEqual(updateCheck(both, mask, false), justPatch);
+  assert.deepEqual(updateCheck(both, patch, false), { checked: [mask], apparel: 1 });
+});
+
 test("the Coldblooded patch and the six White Tusk skins count as seven separate free rewards", () => {
   const patchId = "coldblooded-patch";
   const skinIds = ["demolitionist", "firewall", "gunner", "sharpshooter", "survivalist", "technician"]
@@ -111,11 +162,22 @@ test("the Coldblooded patch and the six White Tusk skins count as seven separate
   const checked = new Set([patchId, ...skinIds]);
   const find = (category, status, query) =>
     filterGroups(category, status, query, checked).flatMap(group => group.visible.map(item => item.id));
-  assert.deepEqual(find("whiteTusk", "all", ""), skinIds);
-  assert.deepEqual(find("whiteTusk", "checked", "화이트 터스크"), skinIds);
-  assert.deepEqual(find("whiteTusk", "checked", "White Tusk"), skinIds);
-  assert.deepEqual(find("whiteTusk", "unchecked", ""), []);
+  assert.deepEqual(find("bounty", "all", "White Tusk"), skinIds);
+  assert.deepEqual(find("bounty", "checked", "화이트 터스크"), skinIds);
+  assert.deepEqual(find("bounty", "checked", "White Tusk"), skinIds);
+  assert.deepEqual(find("bounty", "unchecked", "White Tusk"), []);
   assert.deepEqual(find("apparel", "all", "White Tusk"), []);
+  for (const [id, ko, en] of [
+    ["white-tusk-demolitionist", "유탄발사기 스킨", "White Tusk Demolitionist"],
+    ["white-tusk-technician", "미사일 발사기 스킨", "White Tusk Technician"],
+  ]) {
+    const skin = items.find(item => item.id === id);
+    assert.deepEqual(skin.name, { ko, en });
+    assert.match(skin.detail.ko, /획득 확인/);
+    assert.deepEqual(find("bounty", "all", en), [id]);
+    assert.deepEqual(find("bounty", "all", ko), [id]);
+  }
+  assert.deepEqual(find("bounty", "all", "미확인").filter(id => skinIds.includes(id)), skinIds.slice(1, 5));
   assert.deepEqual(find("boss", "checked", "냉혈한 휘장"), [patchId]);
   const art = [patch, ...items.filter(item => skinIds.includes(item.id))];
   for (const item of art) {
@@ -126,16 +188,32 @@ test("the Coldblooded patch and the six White Tusk skins count as seven separate
   }
   assert.equal(new Set(art.map(item => item.picture.file)).size, art.length);
   const summary = summarizeProgress({ checked: [...checked], apparel: 0 });
-  assert.deepEqual(summary.reward, { current: 7, total: 45 });
+  assert.deepEqual(summary.reward, { current: 7, total: 52 });
   assert.deepEqual(summary.apparel, { current: 0, total: 42 });
 });
 
-test("all nine gear claims imply ownership without overwriting direct checks", () => {
+test("the five Santa items and four Polar Light patches have transparent WebP images", () => {
+  const santaFiles = ["hat", "beard", "jacket", "pants", "boots"].map(part => `santa-${part}.webp`);
+  const santa = groups.find(group => group.id === "bounty").items.filter(item => item.id.startsWith("santa-"));
+  assert.deepEqual(santa.map(item => item.picture.file), santaFiles);
+  const patchFiles = ["drifa", "coldblooded", "krampus", "jokull"].map(name => `${name}-patch.webp`);
+  for (const file of [...santaFiles, ...patchFiles]) {
+    const image = readFileSync(new URL(`../public/games/the-division-2/polar-light-2026/assets/${file}`, import.meta.url));
+    assert.equal(image.toString("ascii", 0, 4), "RIFF", file);
+    assert.equal(image.toString("ascii", 8, 12), "WEBP", file);
+    const chunk = image.toString("ascii", 12, 16);
+    // Extended WebP stores the transparency flag in VP8X, and lossless WebP stores it in the image header.
+    const hasAlpha = (chunk === "VP8X" && (image[20] & 0x10) !== 0)
+      || (chunk === "VP8L" && (image.readUInt32LE(21) & 0x10000000) !== 0);
+    assert.ok(hasAlpha, file);
+  }
+});
+
+test("five reward checks imply ownership of four weapons without overwriting direct checks", () => {
   const pairs = [
-    ["treasury-ravenous", "owned-ravenous"], ["treasury-steel", "owned-steel"],
     ["treasury-vindicator", "owned-vindicator"], ["treasury-prima", "owned-prima"],
-    ["donate-20", "owned-stack"], ["donate-60", "owned-shroud"], ["community-enforcer", "owned-enforcer"],
-    ["blizzard", "owned-blizzard"], ["blizzard-proto", "owned-blizzard-proto"],
+    ["treasury-steel", "owned-steel"],
+    ["blizzard", "owned-blizzard"], ["blizzard-proto", "owned-blizzard"],
   ];
   const empty = { checked: [], apparel: 0 };
   for (const [claim, owner] of pairs) {
@@ -148,7 +226,7 @@ test("all nine gear claims imply ownership without overwriting direct checks", (
     const owned = filterGroups("gear", "checked", "", checks).find(group => group.id === "owned");
     assert.deepEqual(owned.visible.map(item => item.id), [owner]);
     assert.equal(categoryProgress("all", checks).current, 2);
-    assert.equal(categoryProgress("gear", checks).current, claim.startsWith("treasury-") || claim.startsWith("blizzard") ? 2 : 1);
+    assert.equal(categoryProgress("gear", checks).current, claim.startsWith("blizzard") ? 2 : 1);
     assert.deepEqual(updateCheck(received, claim, false), empty);
     const manual = updateCheck(empty, owner, true);
     assert.equal(summarizeProgress(manual).reward.current, 0);
@@ -158,8 +236,28 @@ test("all nine gear claims imply ownership without overwriting direct checks", (
     assert.deepEqual(updateCheck(both, claim, false), manual);
   }
   const all = { checked: pairs.map(([claim]) => claim), apparel: 0 };
-  assert.deepEqual(summarizeProgress(all).owned, { current: 9, total: 9 });
-  assert.equal(summarizeProgress({ checked: ["donate-100", "donate-150"], apparel: 0 }).owned.current, 0);
+  assert.deepEqual(summarizeProgress(all).owned, { current: 4, total: 4 });
+  assert.equal(summarizeProgress(all).reward.current, 5);
+  const other = { checked: ["treasury-ravenous", "donate-20", "donate-60", "donate-100", "donate-150", "community-enforcer"], apparel: 0 };
+  assert.equal(summarizeProgress(other).owned.current, 0);
+  assert.equal(summarizeProgress(other).reward.current, 6);
+});
+
+test("old ownership checks round-trip without counting hidden gear or double-counting Blizzard", () => {
+  const hidden = ["owned-ravenous", "owned-stack", "owned-shroud", "owned-enforcer"];
+  for (const previous of [["owned-blizzard-proto"], ["owned-blizzard", "owned-blizzard-proto"]]) {
+    const saved = { checked: [...hidden, ...previous], apparel: 0 };
+    const restored = parseBackup(serializeBackup(saved));
+    assert.deepEqual(restored, saved);
+    assert.deepEqual(summarizeProgress(restored).owned, { current: 1, total: 4 });
+    assert.equal(categoryProgress("all", new Set(restored.checked)).current, 1);
+    const linked = updateCheck(restored, "blizzard", true);
+    assert.deepEqual(updateCheck(linked, "blizzard", false), saved);
+    const cleared = updateCheck(restored, "owned-blizzard", false);
+    assert.deepEqual(cleared.checked, hidden);
+    assert.equal(summarizeProgress(cleared).owned.current, 0);
+    assert.deepEqual(parseBackup(serializeBackup(cleared)), cleared);
+  }
 });
 
 test("the apparel category lists the completion reward before the 42 cache items", () => {
@@ -173,8 +271,12 @@ test("the apparel category lists the completion reward before the 42 cache items
   assert.equal(new Set(collection.map(item => item.picture.file)).size, 42);
   assert.deepEqual(find("apparel"), ["apparel-trophy", ...collection.map(item => item.id)]);
   assert.deepEqual(find("apparel", "all", "드리파 백팩 장식"), ["apparel-trophy"]);
+  assert.equal(items.find(item => item.id === "apparel-trophy").shortName.ko, "드리파");
+  assert.deepEqual(find("bounty", "all", "드리파 휘장"), ["drifa-patch"]);
+  assert.deepEqual(find("bounty", "all", "프리마돈나"), ["treasury-prima"]);
+  assert.deepEqual(find("bounty", "all", "프리마 돈나"), ["treasury-prima"]);
   assert.deepEqual(find("extras"), ["brumal"]);
-  assert.equal(items.filter(item => item.picture).length, 86);
+  assert.equal(items.filter(item => item.picture && !item.sharedWith).length, 97);
   assert.equal(items.filter(item => item.id === "frosty-krampus").length, 1);
   assert.ok(!collection.some(item => ["apparel-trophy", "brumal"].includes(item.id)));
   let progress = { checked: [], apparel: 0 };
@@ -222,13 +324,21 @@ test("standalone version 1 backups can move between languages without losing che
   assert.equal(storageKey, "division2-polar-light-2026-local-v1");
   const backup = {
     eventId: "polar-light-2026", version: 1, apparel: 25,
-    checked: ["login-mask", "login-survive-fest-expedition", "donate-125", "twitch-polar-1", "owned-blizzard-proto"],
+    checked: ["login-mask", "login-survive-fest-expedition", "donate-125", "twitch-polar-1", "owned-blizzard-proto", "unleashed-drone"],
   };
   const restored = parseBackup(JSON.stringify(backup));
   assert.deepEqual(JSON.parse(serializeBackup(restored)), backup);
-  assert.deepEqual(parseBackup(serializeBackup({ checked: ids, apparel: 42 })), { checked: ids, apparel: 42 });
+  const complete = { checked: savedIds, apparel: 42 };
+  assert.deepEqual(parseBackup(serializeBackup(complete)), complete);
+  const repeated = { ...complete, checked: [...savedIds, "treasury-coldblooded-patch"] };
+  assert.deepEqual(parseBackup(serializeBackup(repeated)), complete);
   const duplicates = { ...backup, checked: ["login-mask", "unknown", "login-mask"] };
   assert.deepEqual(parseBackup(JSON.stringify(duplicates)).checked, ["login-mask"]);
+  const removed = ["treasury-iron-will", "treasury-scorpio", "treasury-busy-little-bee", "treasury-agitator",
+    "treasury-overdogs", "treasury-coyote", "treasury-nina"];
+  assert.ok(removed.every(id => !ids.includes(id)));
+  const olderBackup = { ...backup, checked: [...backup.checked, ...removed] };
+  assert.deepEqual(JSON.parse(serializeBackup(parseBackup(JSON.stringify(olderBackup)))), backup);
   for (const bad of [{ eventId: "other" }, { version: 2 }, { checked: [0] }, { apparel: -1 }, { apparel: 43 }, { apparel: 1.5 }]) {
     assert.throws(() => parseBackup(JSON.stringify({ ...backup, ...bad })));
   }
@@ -255,8 +365,11 @@ test("search matches both languages, with category and status applied together",
   const find = (query, category = "all", status = "all") =>
     filterGroups(category, status, query, checked).flatMap(group => group.visible.map(item => item.id));
   assert.deepEqual(find("한파 마스크"), ["login-mask"]);
-  assert.deepEqual(find("cold weave", "login", "checked"), ["login-mask"]);
-  assert.deepEqual(find("Cold Wave", "login", "unchecked"), []);
+  assert.deepEqual(find("cold weave", "login-drops", "checked"), ["login-mask"]);
+  assert.deepEqual(find("Cold Wave", "login-drops", "unchecked"), []);
+  assert.deepEqual(find("무료 접속", "login-drops"), ["login-mask", "login-survive-fest-expedition"]);
+  assert.equal(find("Twitch", "login-drops").length, 5);
+  assert.deepEqual(find("트위치", "login-drops"), find("Twitch", "login-drops"));
   assert.deepEqual(find("한파 마스크", "donation"), []);
   assert.deepEqual(find("jokull patch", "boss"), ["jokull-patch"]);
   assert.deepEqual(find("요쿨 의류 휘장", "boss"), ["jokull-patch"]);
@@ -270,7 +383,7 @@ test("search matches both languages, with category and status applied together",
     assert.ok(find(en, "bounty").includes(id));
   }
   assert.deepEqual(find("hypothermia"), ["hunter-mask"]);
-  const coldblooded = ["hunter-mask", "skill-set", "skill-brand", "coldblooded-patch"].sort();
+  const coldblooded = ["hunter-mask", "skill-set", "skill-brand", "coldblooded-patch", "treasury-coldblooded-patch"].sort();
   assert.deepEqual(find("냉혈한").sort(), coldblooded);
   assert.deepEqual(find("콜드블러디드"), find("냉혈한"));
   assert.deepEqual(find("콜드블러디드 헌터"), find("냉혈한"));
@@ -281,6 +394,7 @@ test("search matches both languages, with category and status applied together",
   assert.deepEqual(find("Coldblooded").sort(), coldblooded);
   assert.deepEqual(find("Coldblooded Mask"), ["hunter-mask"]);
   assert.deepEqual(find("블리자드 일반"), ["blizzard", "owned-blizzard"]);
+  assert.deepEqual(find("블리자드 프로토타입"), ["blizzard-proto", "owned-blizzard"]);
   assert.deepEqual(find("냉각 장치", "gear"), ["blizzard", "owned-blizzard"]);
   assert.deepEqual(find("Polarizer", "gear"), ["blizzard", "owned-blizzard"]);
   assert.deepEqual(find("헤이븐 극광 열쇠", "gear"), ["blizzard", "blizzard-proto"]);

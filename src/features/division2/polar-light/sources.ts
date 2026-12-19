@@ -1,4 +1,5 @@
 export const sources = {
+  cacheReport: "https://www.reddit.com/r/Division2/comments/1yncvpr/bountys_drop_nothing_valuable/",
   event: "https://www.ubisoft.com/en-us/game/the-division/the-division-2/news-updates/3uzDeXIWYA8ppeSIcmr0md/tuy8s41-polar-light-event-central-park-updates-more",
   festival: "https://www.ubisoft.com/en-gb/game/the-division/news-updates/2Hb68bOM0WcYoynpff1ubU/survive-fest-returns",
   stream: "https://www.reddit.com/r/thedivision/comments/1yl1mda/polar_light_winter_event_stream/",
@@ -17,6 +18,7 @@ export const sources = {
   bountyGuide: "https://cixgaming.com/articles/division-2-polar-light-polarizers/",
   coldbloodedPatch: "https://www.reddit.com/r/thedivision/comments/1yo04el/has_anyone_else_encounter_coldblooded_unleashed/",
   whiteTusk: "https://gall.dcinside.com/mgallery/board/view/?id=td2&no=419905",
+  whiteTuskBow: "https://www.reddit.com/r/Division2/comments/1ynsrt4/holy_loot/",
   drone: "https://www.reddit.com/r/Division2/comments/1ynaokr/drifa_unleashed/",
   schematicIssue: "https://www.reddit.com/r/thedivision/comments/1ynd9xr/core_attributes_schematic_are_broken/",
   twitch: "https://www.ubisoft.com/en-us/game/the-division/the-division-2/news-updates/5ypyDvJjg2dV5jYquXHtty/the-division-2-polar-light-event-twitch-drops",
