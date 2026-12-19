@@ -162,7 +162,7 @@ test("all nine gear claims imply ownership without overwriting direct checks", (
   assert.equal(summarizeProgress({ checked: ["donate-100", "donate-150"], apparel: 0 }).owned.current, 0);
 });
 
-test("the apparel category lists 42 collection items followed by the completion reward", () => {
+test("the apparel category lists the completion reward before the 42 cache items", () => {
   const collection = apparelSections.flatMap(section => section.items);
   const find = (category, status = "all", query = "", checked = new Set()) =>
     filterGroups(category, status, query, checked).flatMap(group => group.visible.map(item => item.id));
@@ -171,7 +171,7 @@ test("the apparel category lists 42 collection items followed by the completion 
   assert.equal(collection.length, 42);
   assert.ok(collection.every(item => item.picture));
   assert.equal(new Set(collection.map(item => item.picture.file)).size, 42);
-  assert.deepEqual(find("apparel"), [...collection.map(item => item.id), "apparel-trophy"]);
+  assert.deepEqual(find("apparel"), ["apparel-trophy", ...collection.map(item => item.id)]);
   assert.deepEqual(find("apparel", "all", "드리파 백팩 장식"), ["apparel-trophy"]);
   assert.deepEqual(find("extras"), ["brumal"]);
   assert.equal(items.filter(item => item.picture).length, 86);
@@ -281,6 +281,10 @@ test("search matches both languages, with category and status applied together",
   assert.deepEqual(find("Coldblooded").sort(), coldblooded);
   assert.deepEqual(find("Coldblooded Mask"), ["hunter-mask"]);
   assert.deepEqual(find("블리자드 일반"), ["blizzard", "owned-blizzard"]);
+  assert.deepEqual(find("냉각 장치", "gear"), ["blizzard", "owned-blizzard"]);
+  assert.deepEqual(find("Polarizer", "gear"), ["blizzard", "owned-blizzard"]);
+  assert.deepEqual(find("헤이븐 극광 열쇠", "gear"), ["blizzard", "blizzard-proto"]);
+  assert.deepEqual(find("Haven event vendor Polar Keys", "gear"), ["blizzard", "blizzard-proto"]);
   assert.deepEqual(find("calor gloves", "apparel"), ["apparel-calor-gloves"]);
   assert.deepEqual(find("요쿨 염색", "apparel"), ["apparel-dye-jokull"]);
   assert.deepEqual(find("로라이트", "apparel").length, 8);

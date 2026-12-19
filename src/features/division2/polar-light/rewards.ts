@@ -91,8 +91,10 @@ const swatches: Record<string, Swatch> = {
   jokull: { width: 1636, height: 645, left: 406, top: 396, size: 100 },
 };
 
-export const apparelSections: { id?: string; title: Text; items: Item[] }[] = [
+type RewardSection = Pick<Group, "id" | "title" | "items"> & { intro?: Text };
+export const apparelSections: RewardSection[] = [
   ...outfits.map(([slug, set, parts]) => ({
+    id: "apparel-" + slug,
     title: set,
     items: parts.map(part => {
       const [ko, en, type] = pieces[part];
@@ -102,6 +104,7 @@ export const apparelSections: { id?: string; title: Text; items: Item[] }[] = [
     }),
   })),
   {
+    id: "apparel-masks",
     title: text("마스크", "Mask"),
     // This cache item also counts toward free rewards.
     items: [{
@@ -111,6 +114,7 @@ export const apparelSections: { id?: string; title: Text; items: Item[] }[] = [
     }],
   },
   {
+    id: "weapon-skins",
     title: weaponSkin,
     items: finishes.map(([slug, name]) => ({
       id: "apparel-skin-" + slug,
@@ -180,7 +184,7 @@ const owned: Gear[] = [
   ["stack", "donate-20", text("중첩 브로커", "Stack Broker"), text("개인 기부 20개 또는 헤이븐 장비 상자", "Donate 20 Polar Keys or open Gear Caches at Haven")],
   ["shroud", "donate-60", text("슈라우드", "Shroud"), text("개인 기부 60개", "Donate 60 Polar Keys")],
   ["enforcer", "community-enforcer", text("집행자", "Enforcer"), text("커뮤니티 2,000만 개 달성 및 해당 목표에 기부", "Contribute to the 20 million key community goal")],
-  ["blizzard", "blizzard", blizzard, text("헤이븐 장비 상자에서 7%", "7% chance per Gear Cache at Haven")],
+  ["blizzard", "blizzard", blizzard, text("헤이븐 장비 상자당 7% · 뉴욕 냉각 장치에서도 획득 가능", "7% per Gear Cache at Haven. Players have also found Blizzard at Polarizers in New York.")],
   ["blizzard-proto", "blizzard-proto", prototype, text("헤이븐 장비 상자에서 1%", "1% chance per Gear Cache at Haven")],
 ];
 export const gearClaims = new Map(owned.map(([id, claimId]) => ["owned-" + id, claimId]));
@@ -222,7 +226,7 @@ const drops: [string, Text, Text, string][] = [
   ["weapon", text("극광 무기 스킨", "Polar Light Weapon Skin"), text("누적 4시간", "4 hours"), "weapon"],
 ];
 
-type BossSection = Pick<Group, "id" | "title" | "intro" | "items"> & { alias?: string };
+type BossSection = RewardSection & { intro: Text; alias?: string };
 export const bossSections: BossSection[] = [
   {
     id: "drifa",
@@ -362,9 +366,9 @@ export const groups: Group[] = [
   {
     id: "apparel", category: "apparel", kind: "collection",
     title: text("의류 상자 42종 + 보상 1개", "Apparel Cache · 42 items + 1 reward"),
-    intro: text("극광 열쇠 1개로 중복 없이 외형 1종을 얻어요. 42종을 모으면 아래에서 완료 보상을 따로 체크하세요. 서리의 크람푸스와 드리파 백팩 장식은 무료 보상 수에도 포함됩니다.",
-      "Each Polar Key gives one new item. After collecting all 42, track the completion reward separately below. The Frosty Krampus Mask and Drífa Backpack Trophy also count toward free rewards."),
-    items: [...apparelSections.flatMap(section => section.items), apparelCompletion],
+    intro: text("극광 열쇠 1개로 중복 없이 외형 1종을 얻어요. 분류를 펼쳐 수집한 항목을 체크하세요. 서리의 크람푸스와 드리파 백팩 장식은 무료 보상 수에도 포함됩니다.",
+      "Each Polar Key gives one new item. Expand a section to check off what you collected. The Frosty Krampus Mask and Drífa Backpack Trophy also count toward free rewards."),
+    items: [apparelCompletion, ...apparelSections.flatMap(section => section.items)],
   },
   {
     id: "white-tusk", category: "whiteTusk", kind: "reward",
@@ -400,11 +404,14 @@ export const groups: Group[] = [
   {
     id: "gear-cache", category: "gear", kind: "reward",
     title: text("헤이븐 장비 상자 · 블리자드", "Haven Gear Cache · Blizzard"),
-    intro: text("블리자드는 SRS A1 기반 네임드 지정사수소총입니다. 조준으로 적에게 징표를 붙이고 표시된 적들에게 피해를 나눠 줍니다.",
-      "Blizzard is a Named SRS A1 Marksman Rifle. Aim to mark enemies and spread damage across marked targets."),
+    intro: text("뉴욕 헤이븐의 이벤트 상인에게서 ‘장비 상자’를 선택하고 극광 열쇠로 여세요. 열쇠는 현상수배 밖에서 한파 추종자나 이벤트 보스를 처치해 모을 수 있어요. 블리자드는 SRS A1 기반 네임드 지정사수소총으로, 조준해 징표를 붙인 적들에게 피해를 나눠 줍니다.",
+      "Visit the event vendor at Haven in New York, select Gear Cache and open it with Polar Keys. Earn keys by defeating Freeze Followers or event bosses outside bounties. Blizzard is a named SRS A1 marksman rifle that splits damage among enemies you mark by aiming at them."),
     items: [
-      item("blizzard", blizzard, text("상자당 7%", "7% per cache"), text("헤이븐 이벤트 상인의 장비 상자에서 획득합니다.", "Open Gear Caches at the Haven event vendor."), weapon("blizzard")),
-      item("blizzard-proto", prototype, text("상자당 1%", "1% per cache"), text("헤이븐 장비 상자에서 획득합니다. 이미지는 기본 외형입니다.", "Open Gear Caches at Haven. The image shows the standard version."), weapon("blizzard")),
+      item("blizzard", blizzard, text("장비 상자당 7%", "7% per Gear Cache"),
+        text("뉴욕 로어 맨해튼 20곳에 있는 냉각 장치를 끄면 블리자드가 나올 수 있어요. 장치마다 하루 한 번 전리품을 받을 수 있고, 장치에서 블리자드가 나올 확률은 공개되지 않았어요.",
+          "Players have also found Blizzard by switching off a Polarizer in Lower Manhattan. Each of the 20 devices gives loot once a day. The drop rate from Polarizers is unknown."), weapon("blizzard")),
+      item("blizzard-proto", prototype, text("장비 상자당 1%", "1% per Gear Cache"),
+        text("헤이븐 장비 상자에서 획득합니다. 이미지는 기본 외형입니다.", "Open Gear Caches at Haven. The image shows the standard version."), weapon("blizzard")),
     ],
   },
   {

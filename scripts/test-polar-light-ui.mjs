@@ -149,6 +149,11 @@ function mount(session, language) {
   const rewardLabels = labels.getRewardCopy(language);
   const backupLabels = copy.checklistCopy[language];
 
+  function nestedSections(groupId) {
+    const group = element(node => node.type === "details" && node.props.id === groupId, `${groupId} group`);
+    return elements(node => node.type === "details" && node !== group, group);
+  }
+
   flush();
   return {
     checkbox,
@@ -161,9 +166,13 @@ function mount(session, language) {
       }
       return text(label);
     },
-    preview(title) {
+    preview(title, sectionId) {
       const label = rewardLabels.imageLabel(title);
       const button = element(node => node.type === "button" && node.props["aria-label"] === label, label);
+      if (sectionId) {
+        const section = element(node => node.type === "details" && node.props.id === sectionId, `${sectionId} section`);
+        assert.equal(elements(node => node === button, section).length, 1);
+      }
       const [thumbnail] = elements(node => node.type === "img", button);
       button.props.onClick();
       flush();
@@ -187,22 +196,31 @@ function mount(session, language) {
     },
     bossSectionIds() {
       const bosses = element(node => node.type === "details" && node.props.id === "bosses", "boss group");
-      const sections = elements(node => node.type === "details" && node !== bosses, bosses);
+      const sections = nestedSections("bosses");
       assert.equal(elements(node => node.type === "a" && node.props.href?.startsWith("#"), bosses).length, 0);
       for (const section of sections) assert.equal(Boolean(section.props.open), false);
       return sections.map(section => section.props.id);
     },
-    assertBossCount(id, checked, total) {
-      const section = element(node => node.type === "details" && node.props.id === id, `${id} boss`);
+    sectionIds(groupId) {
+      return nestedSections(groupId).map(section => section.props.id);
+    },
+    assertSectionsClosed(groupId) {
+      for (const { props } of nestedSections(groupId)) {
+        assert.equal(Boolean(props.open), false, `${props.id} should start closed`);
+        assert.ok(!props.name, `${props.id} should open independently`);
+      }
+    },
+    assertSectionCount({ id, title }, checked, total) {
+      const section = element(node => node.type === "details" && node.props.id === id, `${id} section`);
       const summaries = elements(node => node.type === "summary", section);
       assert.equal(summaries.length, 1, `Expected one summary for ${id}`);
+      assert.equal([section.children].flat()[0], summaries[0], `Expected a direct summary for ${id}`);
       const headings = elements(node => node.type === "h3", summaries[0]);
       assert.equal(headings.length, 1, `Expected one summary heading for ${id}`);
       const [heading] = headings;
-      const boss = rewards.bossSections.find(boss => boss.id === id);
-      const title = boss.title[language];
-      assert.ok([heading.children].flat().includes(title) ||
-        elements(node => node.children === title, heading).length === 1, `Expected '${title}' for ${id}`);
+      const headingText = title[language];
+      assert.ok([heading.children].flat().includes(headingText) ||
+        elements(node => node.children === headingText, heading).length === 1, `Expected '${headingText}' for ${id}`);
       const count = rewardLabels.groupCount(checked, total);
       assert.equal(elements(node => node.children === count, heading).length, 1, `Expected '${count}' for ${id}`);
       assert.equal(elements(node => node.children === "⌄" && node.props["aria-hidden"], heading).length, 1);
@@ -260,7 +278,7 @@ test("Polar Light keeps old checks and apparel totals when naming items and movi
   assert.equal(new Set(checkboxIds).size, 105);
   assert.equal(apparelIds.length, 43);
   const expectedApparelIds = Array.from(rewards.apparelSections.flatMap(section => section.items), item => `check-${item.id}`);
-  assert.deepEqual(apparelIds, [...expectedApparelIds, "check-apparel-trophy"]);
+  assert.deepEqual(apparelIds, ["check-apparel-trophy", ...expectedApparelIds]);
   assert.ok(apparelIds.includes(`check-${apparel}`));
   for (const id of legacy.checked) assert.equal(korean.checkbox(id).props.checked, true, id);
   assert.equal(korean.checkbox(apparel).props.checked, false);
@@ -331,24 +349,39 @@ test("apparel finishes show just the name but keep separate labels, search and p
   }
 });
 
-test("all six White Tusk weapon skins can be searched and enlarged with a SHD source in both languages", () => {
+test("the six White Tusk weapon skins are independent sections with separate previews and checks", () => {
   const group = rewards.groups.find(group => group.id === "white-tusk");
   for (const [language, query] of [["ko", "White Tusk"], ["en", "화이트 터스크"]]) {
     const page = mount(createSession(), language);
     page.filterCategory("whiteTusk", "0/6");
+    assert.deepEqual(page.sectionIds(group.id), whiteTuskIds);
+    page.assertSectionsClosed(group.id);
     page.search(query);
     assert.deepEqual(page.checkboxIds(), whiteTuskIds.map(id => `check-${id}`));
+    assert.deepEqual(page.sectionIds(group.id), whiteTuskIds);
     for (const id of whiteTuskIds) {
       const item = group.items.find(item => item.id === id);
-      const preview = page.preview(item.name[language]);
+      assert.deepEqual(page.checkboxIds(id), [`check-${id}`]);
+      page.assertSectionCount({ id, title: item.name }, 0, 1);
+      const preview = page.preview(item.name[language], id);
       assert.equal(preview.thumbnail, assetPath + item.picture.file, id);
       assert.equal(preview.image, preview.thumbnail, id);
       assert.ok(item.picture.path, id);
       assert.ok(preview.links.includes(`https://shd.gg/d2/skins/${item.picture.path}`), id);
     }
-    page.check(whiteTuskIds[0]);
+    const [first] = group.items;
+    page.check(first.id);
+    for (const { id, name } of group.items) page.assertSectionCount({ id, title: name }, Number(id === first.id), 1);
     page.filterStatus("checked");
-    assert.deepEqual(page.checkboxIds("white-tusk"), [`check-${whiteTuskIds[0]}`]);
+    assert.deepEqual(page.sectionIds(group.id), [first.id]);
+    assert.deepEqual(page.checkboxIds(group.id), [`check-${first.id}`]);
+    page.filterStatus("unchecked");
+    assert.deepEqual(page.sectionIds(group.id), whiteTuskIds.slice(1));
+    page.filterStatus("all");
+    const second = group.items[1];
+    page.search(second.name[language]);
+    assert.deepEqual(page.sectionIds(group.id), [second.id]);
+    assert.deepEqual(page.checkboxIds(group.id), [`check-${second.id}`]);
   }
 });
 
@@ -358,6 +391,7 @@ test("the completion trophy stays in apparel without changing the cache collecti
   korean.check("apparel-calor-gloves");
   korean.search("의류 수집 완료 보상");
   assert.deepEqual(korean.checkboxIds("apparel"), ["check-apparel-trophy"]);
+  assert.deepEqual(korean.sectionIds("apparel"), ["apparel-completion"]);
   korean.check("apparel-trophy");
   assert.equal(korean.apparelCount(), 1);
   const english = mount(session, "en");
@@ -367,7 +401,61 @@ test("the completion trophy stays in apparel without changing the cache collecti
   assert.equal(english.checkboxIds("apparel").length, 41);
   assert.equal(english.checkboxIds("apparel").includes("check-apparel-trophy"), false);
   english.filterStatus("checked");
-  assert.deepEqual(english.checkboxIds("apparel"), ["check-apparel-calor-gloves", "check-apparel-trophy"]);
+  assert.deepEqual(english.checkboxIds("apparel"), ["check-apparel-trophy", "check-apparel-calor-gloves"]);
+});
+
+test("apparel sections and the completion reward start closed and keep their own counts", () => {
+  const completion = { id: "apparel-completion", title: rewards.apparelCompletion.name };
+  const sectionIds = [completion.id, "apparel-calor", "apparel-antifreeze", "apparel-nightfighter", "apparel-lowlight",
+    "apparel-snow-carnival", "apparel-masks", "weapon-skins", "gear-dyes"];
+  const [calor] = rewards.apparelSections;
+  const glove = calor.items.find(item => item.id === "apparel-calor-gloves");
+  for (const language of ["ko", "en"]) {
+    const page = mount(createSession(), language);
+    assert.deepEqual(page.sectionIds("apparel"), sectionIds);
+    page.assertSectionsClosed("apparel");
+    assert.deepEqual(page.checkboxIds(completion.id), ["check-apparel-trophy"]);
+    page.assertSectionCount(completion, 0, 1);
+    const { name, picture } = rewards.apparelCompletion;
+    const preview = page.preview(name[language], completion.id);
+    assert.deepEqual(preview, {
+      thumbnail: assetPath + picture.file, image: assetPath + picture.file,
+      links: [`https://shd.gg/d2/skins/${picture.path}`],
+    });
+    for (const section of rewards.apparelSections) {
+      assert.deepEqual(page.checkboxIds(section.id), Array.from(section.items, item => `check-${item.id}`));
+      page.assertSectionCount(section, 0, section.items.length);
+    }
+
+    page.filterCategory("apparel", "0/43");
+    assert.equal(page.checkboxIds().length, 43);
+    assert.deepEqual(page.sectionIds("apparel"), sectionIds);
+    page.check(glove.id);
+    page.assertSectionCount(calor, 1, calor.items.length);
+
+    page.filterStatus("checked");
+    assert.deepEqual(page.sectionIds("apparel"), [calor.id]);
+    assert.deepEqual(page.checkboxIds("apparel"), [`check-${glove.id}`]);
+    page.assertSectionCount(calor, 1, calor.items.length);
+
+    page.filterStatus("all");
+    page.search(glove.name[language]);
+    assert.deepEqual(page.sectionIds("apparel"), [calor.id]);
+    assert.deepEqual(page.checkboxIds("apparel"), [`check-${glove.id}`]);
+    page.assertSectionCount(calor, 1, calor.items.length);
+
+    page.search(rewards.apparelCompletion.tag[language]);
+    assert.deepEqual(page.sectionIds("apparel"), [completion.id]);
+    assert.deepEqual(page.checkboxIds(completion.id), ["check-apparel-trophy"]);
+    page.check(rewards.apparelCompletion.id);
+    page.assertSectionCount(completion, 1, 1);
+    assert.equal(page.apparelCount(), 1);
+    page.filterStatus("unchecked");
+    assert.deepEqual(page.checkboxIds(), []);
+    page.filterStatus("checked");
+    assert.deepEqual(page.sectionIds("apparel"), [completion.id]);
+    page.assertSectionCount(completion, 1, 1);
+  }
 });
 
 test("Polar Light groups rewards by boss and keeps existing checks across languages and backup restore", async () => {
@@ -387,7 +475,8 @@ test("Polar Light groups rewards by boss and keeps existing checks across langua
     for (const [groupId, ids] of Object.entries(expectedGroups)) {
       assert.deepEqual(page.checkboxIds(groupId).sort(), ids.map(id => `check-${id}`).sort());
       for (const id of ids) assert.equal(page.checkbox(id).props.checked, checked.includes(id), id);
-      page.assertBossCount(groupId, ids.filter(id => checked.includes(id)).length, ids.length);
+      const boss = rewards.bossSections.find(section => section.id === groupId);
+      page.assertSectionCount(boss, ids.filter(id => checked.includes(id)).length, ids.length);
     }
     assert.ok(page.checkbox("drifa-mask").props["aria-label"].includes(headgearName));
   }

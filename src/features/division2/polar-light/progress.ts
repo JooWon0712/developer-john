@@ -96,6 +96,7 @@ export function filterGroups(category: string, status: string, query: string, ch
       if (status === "unchecked" && selected) return false;
       if (!terms.length) return true;
       const fields = [group.title, item.name, item.tag, item.detail].flatMap(field => [field.ko, field.en]);
+      if (group.id === "gear-cache") fields.push(group.intro.ko, group.intro.en);
       if (item.id === "hunter-mask") fields.push("저체온증 마스크 (가칭)");
       if (item.id === "frosty-krampus") fields.push("프로스티 크람푸스 마스크");
       if (item.name.ko.endsWith("헤드기어")) fields.push("머리 장식");

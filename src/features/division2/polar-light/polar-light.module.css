@@ -47,10 +47,10 @@ body:has(article.page) [data-back-to-top] {
 .page .linked, .page article:has(.linked) > h3 label { cursor: default; }
 .page .linked:hover { background: transparent; }
 .page .linked input:disabled { cursor: default; opacity: 1; }
-.bossSection + .bossSection { margin-top: 10px; }
-.bossSection > summary { padding: 13px 15px; background: var(--event-panel); }
-.bossSection[open] > summary { background: var(--accent-soft); }
-.bossSection > summary h3 {
+.subgroup + .subgroup { margin-top: 10px; }
+.subgroup > summary { padding: 13px 15px; background: var(--event-panel); }
+.subgroup[open] > summary { background: var(--accent-soft); }
+.subgroup > summary h3 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
@@ -74,10 +74,20 @@ body:has(article.page) [data-back-to-top] {
   color: var(--event-text);
 }
 .bossNotes a + a { margin-inline-start: 18px; }
+.singleReward {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+}
+.singleReward:has(.skinPreview) { grid-template-columns: minmax(0, 1fr) 48%; }
+.singleReward .english { margin-top: 0; }
+.singleReward p { margin-bottom: 0; }
 .skinPreview {
   display: grid;
   width: 100%;
-  margin-top: 12px;
+  min-width: 0;
   padding: 12px 12px 6px;
   gap: 4px;
   border: 1px solid var(--event-line);
@@ -138,23 +148,18 @@ body:has(article.page) [data-back-to-top] {
   font-size: 12px;
 }
 .countLine { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; }
-.countLine strong, .collectionSet h3 span { font-family: var(--mono); color: var(--event-accent); }
+.countLine strong { font-family: var(--mono); color: var(--event-accent); }
 .countLine button { margin-left: auto; }
 .collectionSummary p { margin: 5px 0 2px; line-height: 1.8; }
 .collectionSummary form { margin-bottom: 2px; }
 .collectionSummary form button { margin-inline-start: 8px; }
-.collectionSet { margin-top: 24px; }
-.collectionSet h3 {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin: 0 0 10px;
-  font-size: 15px;
+.collectionSummary + .subgroup { margin-top: 14px; }
+.pieces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr));
+  gap: 8px;
+  padding: 14px;
 }
-.collectionSet h3 span { font-size: 11px; font-weight: 400; }
-.collectionSet + .completionReward { margin-top: 24px; }
-.completionReward article { grid-column: 1 / -1; }
-.pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 238px), 1fr)); gap: 8px; }
 .piece {
   display: flex;
   align-items: center;
@@ -179,12 +184,15 @@ body:has(article.page) [data-back-to-top] {
   .schedule dl > div + div { margin-top: 0; }
 }
 @media (max-width: 600px) {
-  .bossSection > summary { padding: 10px 12px; }
-  .bossSection > summary h3 {
+  .subgroup > summary { padding: 10px 12px; }
+  .subgroup > summary h3 {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "title caret" "count caret";
     gap: 3px 10px;
   }
+  .pieces { padding: 10px; }
+  .singleReward { gap: 10px; padding: 10px; }
+  .singleReward:has(.skinPreview) { grid-template-columns: minmax(0, 1fr); }
   .bossContent { padding: 0 10px 10px; }
 }
 @media (max-width: 410px) {
