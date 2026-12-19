@@ -18,29 +18,33 @@ const copy = {
   ko: {
     rewardNote: "극광 무료 보상만 집계", apparelNote: "의류 42종 체크하기 ↓", ownedNote: "수령 장비 자동 반영 · 기존 보유 포함",
     linked: "보상 수령으로 자동 체크", linkedAndOwned: "수령 연동 · 직접 체크 유지",
-    note: "극광 무료 보상 38개만 수령 수에 포함돼요. 현상수배 완료와 기존 장비 보유는 따로 기록하세요.",
+    note: (total: number) => `극광 무료 보상 ${total}개만 수령 수에 포함돼요. 현상수배 완료와 기존 장비 보유는 따로 기록하세요.`,
     collected: "수집", identified: "항목별 체크", adjust: "수량 조정", cancel: "취소", apply: "저장",
     pending: (count: number) => `개수만 기록한 의류가 ${count}종 남았어요. 이 수량만큼은 아래에서 체크해도 수집 합계가 늘지 않아요.`,
     countHelp: (count: number) => `체크한 ${count}종을 포함한 전체 수량을 입력하세요. 최대 42종까지 기록할 수 있어요.`,
     importError: "극광 체크리스트에서 저장한 64KB 이하의 JSON 백업을 선택하세요.",
     confirm: (p: Progress, count: number) => `백업으로 현재 기록을 교체할까요? 전체 체크 ${count}개, 의류 수집 ${p.apparel}종입니다.`,
-    source: { steam: "Steam 공식 공지", campaign: "트위치 캠페인", weapons: "무기 외형 · SHD Intel", skins: "아이템 외형 · SHD Intel", expedition: "디비전 공식 행사 안내", capture: "사용자 제공 인게임 캡처", schematicIcons: "설계도 분류 아이콘 · 인벤토리 원본 보기" },
+    source: { steam: "Steam 공식 공지", campaign: "트위치 캠페인", weapons: "무기 외형 · SHD Intel", skins: "아이템 외형 · SHD Intel", expedition: "디비전 공식 행사 안내", capture: "사용자 제공 인게임 캡처", coldbloodedPatch: "냉혈한 휘장 원본 화면 · Reddit", schematicIcons: "설계도 분류 아이콘 · 인벤토리 원본 보기" },
     hunterSource: "헌터 보상 공략", hunterArt: "헌터 공식 이미지", viewModel: "3D로 보기 · SHD Intel",
     schematicSource: "설계도 이름과 획득처",
+    schematicWarning: "일부 핵심 속성 설계도를 사용할 때 보조 속성이 바뀌었다는 제보가 있어요. 적용 전에 어떤 속성이 교체되는지 확인하세요.",
+    issueSource: "설계도 오류 제보", droneSource: "보물 상자 획득 후기", skinSource: "유탄발사기 스킨 착용 화면",
     claim: "보상 수령", task: "완료 확인", gear: "장비 보유", recap: "이벤트 방송 정리",
   },
   en: {
     rewardNote: "Free Polar Light rewards only", apparelNote: "Track all 42 items ↓", ownedNote: "Claimed and previously owned gear",
     linked: "Auto-checked from reward", linkedAndOwned: "Claimed and marked manually",
-    note: "Only the 38 free Polar Light rewards count toward claims. Track bounties and previously owned gear separately.",
+    note: (total: number) => `Only the ${total} free Polar Light rewards count toward claims. Track bounties and previously owned gear separately.`,
     collected: "Collected", identified: "Checked by name", adjust: "Edit total", cancel: "Cancel", apply: "Save",
     pending: (count: number) => `Items recorded by count only: ${count}. Check these items by name before the total increases.`,
     countHelp: (count: number) => `Enter your total including the ${count} checked items, up to 42.`,
     importError: "Select a Polar Light JSON backup no larger than 64 KB.",
     confirm: (p: Progress, count: number) => `Replace your progress with this backup? It contains ${count} checks overall and an apparel total of ${p.apparel}.`,
-    source: { steam: "Steam announcement", campaign: "Twitch campaign", weapons: "Weapon render · SHD Intel", skins: "Item render · SHD Intel", expedition: "Official Survive Fest artwork", capture: "Player-provided in-game screenshot", schematicIcons: "Schematic category icons · View inventory reference" },
+    source: { steam: "Steam announcement", campaign: "Twitch campaign", weapons: "Weapon render · SHD Intel", skins: "Item render · SHD Intel", expedition: "Official Survive Fest artwork", capture: "Player-provided in-game screenshot", coldbloodedPatch: "Coldblooded patch screenshot · Reddit", schematicIcons: "Schematic category icons · View inventory reference" },
     hunterSource: "Hunter reward guide", hunterArt: "Official Hunter artwork", viewModel: "View in 3D · SHD Intel",
     schematicSource: "Schematic names and sources",
+    schematicWarning: "Players have reported that some core schematics replaced a minor attribute. Check which attribute will change before applying one.",
+    issueSource: "Schematic issue reports", droneSource: "Treasury Cache drop report", skinSource: "Grenade launcher skin in game",
     claim: "Reward claimed", task: "Completed", gear: "Gear owned", recap: "Event stream recap",
   },
 };
@@ -127,19 +131,29 @@ function RewardImage({ item, language }: { item: Item; language: Division2Langua
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   if (!item.picture || failed) return null;
-  const { file, source, path } = item.picture;
+  const { file, source, path, swatch } = item.picture;
   const src = `/games/the-division-2/${eventId}/assets/${file}`;
   const sourceUrl = source === "capture" ? null : path ? `${sources[source]}/${path}` : sources[source];
   const modelUrl = source === "skins" && path?.startsWith("masks/") ? sources.skinViewer + path : null;
+  const wide = path?.startsWith("signature-weapon-skins/");
   const credit = copy[language].source[source];
   const title = item.name[language];
   const text = getRewardCopy(language);
+  const dye = swatch && (
+    <span className={styles.swatch}>
+      <Image src={src} alt={title} width={swatch.width} height={swatch.height} unoptimized data-source={source} onError={() => setFailed(true)}
+        style={{
+          width: `${100 * swatch.width / swatch.size}%`, height: "auto",
+          left: `${-100 * swatch.left / swatch.size}%`, top: `${-100 * swatch.top / swatch.size}%`,
+        }} />
+    </span>
+  );
   return (
     <>
-      <button type="button" className={common.imageButton} aria-label={text.imageLabel(title)} aria-haspopup="dialog"
+      <button type="button" className={wide ? styles.skinPreview : common.imageButton} aria-label={text.imageLabel(title)} aria-haspopup="dialog"
         onClick={() => { setExpanded(true); dialog.current?.showModal(); }}>
-        {source === "expedition" ? <span className={styles.patch} style={{ backgroundImage: `url(${src})` }} /> :
-          <Image src={src} alt="" width={54} height={54} unoptimized className={common.thumbnail} data-source={source} onError={() => setFailed(true)} />}
+        {source === "expedition" ? <span className={styles.patch} style={{ backgroundImage: `url(${src})` }} /> : dye ??
+          <Image src={src} alt="" width={wide ? 360 : 54} height={wide ? 128 : 54} unoptimized className={common.thumbnail} data-source={source} onError={() => setFailed(true)} />}
         <span aria-hidden="true">{text.enlarge}</span>
       </button>
       <dialog className={`${common.dialog} ${styles.dialog}`} ref={dialog} aria-label={title} data-mask-model={modelUrl ? "" : undefined}
@@ -153,7 +167,7 @@ function RewardImage({ item, language }: { item: Item; language: Division2Langua
           <button type="button" className={common.utilityButton} onClick={() => dialog.current?.close()}>{text.close}</button>
         </div>
         {expanded && (source === "expedition" ?
-          <div className={styles.patch} role="img" aria-label={title} style={{ backgroundImage: `url(${src})` }} /> :
+          <div className={styles.patch} role="img" aria-label={title} style={{ backgroundImage: `url(${src})` }} /> : dye ??
           <Image src={src} alt={title} width={960} height={540} unoptimized loading="eager" data-source={source} />)}
         {modelUrl && <a href={modelUrl} target="_blank" rel="noopener noreferrer">{copy[language].viewModel} ↗</a>}
         {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{credit} ↗</a> : <p>{credit}</p>}
@@ -169,12 +183,12 @@ function ApparelList({ visible, checked, language, disabled, onToggle }: {
   onToggle: (id: string, selected: boolean) => void;
 }) {
   const shown = new Set(visible.map(item => item.id));
-  return apparelSections.map(({ title, items }) => {
+  return apparelSections.map(({ id, title, items }) => {
     const matches = items.filter(item => shown.has(item.id));
     if (!matches.length) return null;
     const done = items.filter(item => checked.has(item.id)).length;
     return (
-      <section key={title.en} className={styles.collectionSet}>
+      <section key={title.en} id={id} className={styles.collectionSet}>
         <h3>
           {title[language]}
           <span>{done} / {items.length}</span>
@@ -182,12 +196,14 @@ function ApparelList({ visible, checked, language, disabled, onToggle }: {
         <div className={styles.pieces}>
           {matches.map(item => {
             const selected = checked.has(item.id);
+            const name = item.shortName ?? item.name;
             return (
               <div key={item.id} className={styles.piece}>
                 <label className={common.check}>
                   <input type="checkbox" id={`check-${item.id}`} checked={selected} disabled={disabled}
+                    aria-label={item.shortName ? item.name[language] : undefined}
                     onChange={event => onToggle(item.id, event.currentTarget.checked)} />
-                  <span>{item.name[language]}{language === "ko" && <small lang="en">{item.name.en}</small>}</span>
+                  <span>{name[language]}{language === "ko" && <small lang="en">{name.en}</small>}</span>
                 </label>
                 {item.picture && <RewardImage item={item} language={language} />}
               </div>
@@ -234,7 +250,7 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
     else if (category !== "all") setExpanded(true, false);
   }, [category, status, query, visibleGroupIds]);
 
-  function openGroup(id: "apparel" | "bosses", target?: string) {
+  function openGroup(id: "apparel" | "bosses" | "white-tusk" | "bounties", target?: string) {
     const group = results.current?.querySelector<HTMLDetailsElement>(`#${id}`);
     if (!group) return;
     group.open = true;
@@ -244,20 +260,29 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
   }
 
   useEffect(() => {
-    const hash = window.location?.hash;
-    if (hash === "#apparel" || hash === "#apparel-completion") {
-      openGroup("apparel");
-      if (hash === "#apparel-completion") document.getElementById("apparel-completion")?.scrollIntoView();
-    }
-    const boss = bossSections.find(section => hash === "#" + section.id);
-    if (hash === "#bosses" || hash === "#schematics" || boss) {
-      setCategory("boss");
-      const frame = window.requestAnimationFrame(() => {
-        openGroup("bosses", boss?.id);
-        if (hash === "#schematics") setExpanded(true);
+    let frame: number | undefined;
+    function showLinkedGroup() {
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+      const anchor = window.location?.hash.slice(1);
+      const boss = bossSections.find(section => section.id === anchor);
+      const apparelTarget = anchor === "apparel-completion" || anchor === "gear-dyes";
+      const group = boss || anchor === "schematics" ? "bosses" : apparelTarget ? "apparel" : anchor;
+      if (group !== "apparel" && group !== "white-tusk" && group !== "bounties" && group !== "bosses") return;
+      setCategory(group === "bosses" ? "boss" : "all");
+      setStatus("all");
+      setQuery("");
+      frame = window.requestAnimationFrame(() => {
+        openGroup(group, boss?.id);
+        if (anchor === "schematics") setExpanded(true);
+        if (apparelTarget) document.getElementById(anchor)?.scrollIntoView();
       });
-      return () => window.cancelAnimationFrame(frame);
     }
+    showLinkedGroup();
+    window.addEventListener("hashchange", showLinkedGroup);
+    return () => {
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", showLinkedGroup);
+    };
   }, []);
 
   function renderSummary(title: string, done: number, total: number, Heading: "h2" | "h3") {
@@ -274,6 +299,7 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
 
   function renderCards(group: (typeof groups)[number], items = group.visible, title = group.title[language]) {
     const Heading = group.category === "boss" ? "h4" : "h3";
+    const skinGroup = group.category === "whiteTusk";
     return (
       <div className={group.category === "boss" ? `${common.cards} ${styles.bossCards}` : common.cards}>
         {items.map(item => {
@@ -291,17 +317,20 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
               <Heading><label htmlFor={inputId}>{name}</label></Heading>
               {language === "ko" && name !== item.name.en && <span className={styles.english} lang="en">{item.name.en}</span>}
               <span className={common.itemTag}>{item.tag[language]}</span>
+              {skinGroup && <RewardImage item={item} language={language} />}
               <p className={common.detail}>{item.detail[language]}</p>
               {item.id === "hunter-mask" && <a className={common.groupLink} href={sources.hunter}
                 target="_blank" rel="noopener noreferrer">{text.hunterSource} ↗</a>}
-              <div className={`${common.checkBlock} ${item.picture ? common.withImage : ""}`}>
+              {item.id === "unleashed-drone" && <a className={common.groupLink} href={sources.drone}
+                target="_blank" rel="noopener noreferrer">{text.droneSource} ↗</a>}
+              <div className={`${common.checkBlock} ${item.picture && !skinGroup ? common.withImage : ""}`}>
                 <label className={`${common.check} ${selected ? common.checked : ""} ${linked ? styles.linked : ""}`}>
                   <input id={inputId} type="checkbox" disabled={busy || linked} checked={selected}
                     aria-describedby={linked ? inputId + "-status" : undefined}
                     aria-label={labels.checkLabel(title, name, action)} onChange={event => toggle(item.id, event.target.checked)} />
                   <span>{action}<small id={inputId + "-status"} aria-hidden={!linked}>{selected ? doneLabel : labels.unchecked}</small></span>
                 </label>
-                {item.picture && <RewardImage item={item} language={language} />}
+                {item.picture && !skinGroup && <RewardImage item={item} language={language} />}
               </div>
             </article>
           );
@@ -346,7 +375,9 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
         ))}
         <div className={styles.bossNotes}>
           <p>{group.intro[language]}</p>
+          <p className={styles.schematicNote}>{text.schematicWarning}</p>
           <a className={common.groupLink} href={sources.schematics} target="_blank" rel="noopener noreferrer">{text.schematicSource} ↗</a>
+          <a className={common.groupLink} href={sources.schematicIssue} target="_blank" rel="noopener noreferrer">{text.issueSource} ↗</a>
           {bosses.some(boss => boss.id === "drifa") && <a className={common.groupLink} href={sources.stream} target="_blank" rel="noopener noreferrer">{text.recap} ↗</a>}
         </div>
       </>
@@ -423,7 +454,7 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
               );
             })}
           </nav>
-          <p className={common.sidebarNote}>{text.note}</p>
+          <p className={common.sidebarNote}>{text.note(summary.reward.total)}</p>
         </aside>
         <div className={common.resultsArea}>
           <div className={common.toolbar}>
@@ -460,6 +491,7 @@ export function PolarLightChecklist({ language }: { language: Division2Language 
                   <div className={common.groupContent}>
                     {group.id !== "bosses" && <p className={common.groupDescription}>{group.intro[language]}</p>}
                     {group.id === "drops" && <a className={common.groupLink} href={sources.inventory} target="_blank" rel="noopener noreferrer">{backup.inventory} ↗</a>}
+                    {group.id === "white-tusk" && <a className={common.groupLink} href={sources.whiteTusk} target="_blank" rel="noopener noreferrer">{text.skinSource} ↗</a>}
                     {group.id === "apparel" ? renderApparel(group) : group.id === "bosses" ? renderBosses(group) : renderCards(group)}
                   </div>
                 </details>

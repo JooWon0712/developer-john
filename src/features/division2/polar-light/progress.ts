@@ -97,6 +97,10 @@ export function filterGroups(category: string, status: string, query: string, ch
       if (!terms.length) return true;
       const fields = [group.title, item.name, item.tag, item.detail].flatMap(field => [field.ko, field.en]);
       if (item.id === "hunter-mask") fields.push("저체온증 마스크 (가칭)");
+      if (item.id === "frosty-krampus") fields.push("프로스티 크람푸스 마스크");
+      if (item.name.ko.endsWith("헤드기어")) fields.push("머리 장식");
+      if (item.name.ko.endsWith("부츠")) fields.push("장화");
+      if (item.id === "community-headgear" || item.id === "community-trophy") fields.push("강화");
       const keywords = normalize([...fields, bossNames.get(item.id)].join(" "));
       return terms.every(term => keywords.includes(term));
     });

@@ -66,16 +66,39 @@ body:has(article.page) [data-back-to-top] {
 .bossCards > article:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .bossNotes { margin-top: 14px; color: var(--event-muted); font-size: 11px; line-height: 1.8; }
 .bossNotes p { margin: 0; }
+.bossNotes .schematicNote {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-inline-start: 3px solid var(--event-accent);
+  background: var(--accent-soft);
+  color: var(--event-text);
+}
 .bossNotes a + a { margin-inline-start: 18px; }
+.skinPreview {
+  display: grid;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 12px 6px;
+  gap: 4px;
+  border: 1px solid var(--event-line);
+  border-radius: 3px;
+  background: #0e1720;
+  color: #b5dbe5;
+  text-align: right;
+  font-size: 10px;
+  cursor: zoom-in;
+}
+.skinPreview:hover, .skinPreview:focus-visible { border-color: var(--event-accent); color: #fff; }
+.skinPreview img { width: 100%; height: clamp(92px, 12vw, 132px); object-fit: contain; }
 .page .dialog { width: min(870px, calc(100% - 32px)); }
 .dialog img { display: block; width: 100%; height: auto; max-height: 64svh; object-fit: contain; margin: 20px auto; background: #0e1720; }
 .dialog img[data-source="campaign"] { max-width: 360px; aspect-ratio: 1; }
-.dialog img[data-source="capture"] { max-width: 224px; border-radius: 13% / 11%; }
+.dialog img:is([data-source="capture"], [data-source="coldbloodedPatch"]) { max-width: 224px; border-radius: 13% / 11%; }
 .dialog img[data-source="schematicIcons"] { max-width: 224px; aspect-ratio: 1; background: transparent; }
 :global(html[data-theme="dark"]) .page img[data-source="schematicIcons"] { filter: brightness(0) invert(1); }
 .page .dialog[data-mask-model] { max-width: 540px; }
 .dialog[data-mask-model] img { aspect-ratio: 1; padding: 12px; border-radius: 4px; }
-.page .dialog:has(img[data-source="campaign"], img[data-source="capture"], img[data-source="schematicIcons"]) { max-width: 440px; }
+.page .dialog:has(img[data-source="campaign"], img[data-source="capture"], img[data-source="coldbloodedPatch"], img[data-source="schematicIcons"]) { max-width: 440px; }
 .dialog a + a { display: inline-block; margin-inline-start: 18px; }
 .dialog[data-mask-model] a { display: inline-block; margin: 0 18px 6px 0; }
 
@@ -90,6 +113,23 @@ body:has(article.page) [data-back-to-top] {
   padding: 0;
 }
 .dialog .patch { max-width: 250px; margin: 20px auto; }
+.page .swatch {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  width: 54px;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+}
+.page .dialog .swatch { width: min(100%, 208px, 60svh); margin: 20px auto; }
+.page .swatch img[data-source="capture"] {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+}
 .page .dialog:has(.patch) { max-width: 440px; }
 .collectionLink { color: var(--event-accent); text-decoration: underline; text-underline-offset: 3px; }
 .collectionSummary {

@@ -14,6 +14,11 @@ export const sources = {
   mask: "https://store.ubisoft.com/kr/6ac3f4b766374d3822c72890.html",
   bounty: "https://gall.dcinside.com/mgallery/board/view/?id=td2&no=419914&page=1",
   bountyFinal: "https://gall.dcinside.com/mgallery/board/view/?id=td2&no=419967&page=1",
+  bountyGuide: "https://cixgaming.com/articles/division-2-polar-light-polarizers/",
+  coldbloodedPatch: "https://www.reddit.com/r/thedivision/comments/1yo04el/has_anyone_else_encounter_coldblooded_unleashed/",
+  whiteTusk: "https://gall.dcinside.com/mgallery/board/view/?id=td2&no=419905",
+  drone: "https://www.reddit.com/r/Division2/comments/1ynaokr/drifa_unleashed/",
+  schematicIssue: "https://www.reddit.com/r/thedivision/comments/1ynd9xr/core_attributes_schematic_are_broken/",
   twitch: "https://www.ubisoft.com/en-us/game/the-division/the-division-2/news-updates/5ypyDvJjg2dV5jYquXHtty/the-division-2-polar-light-event-twitch-drops",
   steam: "https://store.steampowered.com/news/app/2221490/view/1852363463725194",
 };

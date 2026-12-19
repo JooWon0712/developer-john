@@ -35,6 +35,9 @@ const progress = loadModule("polar-light/progress.ts", { "./rewards": rewards },
 const copy = loadModule("central-park/copy.ts");
 const labels = loadModule("red-moon/copy.ts");
 const sources = loadModule("polar-light/sources.ts");
+const assetPath = "/games/the-division-2/polar-light-2026/assets/";
+const whiteTuskIds = ["demolitionist", "firewall", "gunner", "sharpshooter", "survivalist", "technician"]
+  .map(specialization => "white-tusk-" + specialization);
 const jsx = (type, props) => ({ type, props });
 const noop = () => {};
 
@@ -149,6 +152,15 @@ function mount(session, language) {
   flush();
   return {
     checkbox,
+    checkboxText(id) {
+      const input = checkbox(id);
+      const label = element(node => node.type === "label" && elements(child => child === input, node).length, id);
+      function text(node) {
+        if (Array.isArray(node)) return node.map(text).join("");
+        return typeof node === "string" ? node : node?.children ? text(node.children) : "";
+      }
+      return text(label);
+    },
     preview(title) {
       const label = rewardLabels.imageLabel(title);
       const button = element(node => node.type === "button" && node.props["aria-label"] === label, label);
@@ -200,6 +212,14 @@ function mount(session, language) {
       input.props.onChange({ target: { value } });
       flush();
     },
+    filterCategory(key, count) {
+      const name = rewards.categories[key][language];
+      const button = element(node => node.type === "button" && node.props["aria-controls"] === "reward-results" &&
+        elements(child => child.children === name, node).length === 1, name);
+      assert.equal(elements(node => node.type === "small", button)[0].children.join(""), count);
+      button.props.onClick();
+      flush();
+    },
     search(value) {
       const input = element(node => node.type === "input" && node.props.type === "search", "reward search");
       input.props.onChange({ target: { value } });
@@ -228,7 +248,7 @@ function mount(session, language) {
 test("Polar Light keeps old checks and apparel totals when naming items and moving a backup between languages", async () => {
   const legacy = { eventId: "polar-light-2026", version: 1, checked: ["login-mask", "frosty-krampus"], apparel: 3 };
   const apparel = "apparel-calor-gloves";
-  const updated = { ...legacy, checked: [...legacy.checked, apparel] };
+  const updated = { ...legacy, checked: [...legacy.checked, apparel, ...whiteTuskIds] };
   const storageKey = "division2-polar-light-2026-local-v1";
   const source = createSession();
   source.records.set(storageKey, JSON.stringify(legacy));
@@ -236,8 +256,8 @@ test("Polar Light keeps old checks and apparel totals when naming items and movi
   const korean = mount(source, "ko");
   const checkboxIds = korean.checkboxIds();
   const apparelIds = korean.checkboxIds("apparel");
-  assert.equal(checkboxIds.length, 98);
-  assert.equal(new Set(checkboxIds).size, 98);
+  assert.equal(checkboxIds.length, 105);
+  assert.equal(new Set(checkboxIds).size, 105);
   assert.equal(apparelIds.length, 43);
   const expectedApparelIds = Array.from(rewards.apparelSections.flatMap(section => section.items), item => `check-${item.id}`);
   assert.deepEqual(apparelIds, [...expectedApparelIds, "check-apparel-trophy"]);
@@ -248,6 +268,10 @@ test("Polar Light keeps old checks and apparel totals when naming items and movi
   korean.check(apparel);
   assert.equal(korean.checkbox(apparel).props.checked, true);
   assert.equal(korean.apparelCount(), 3);
+  korean.filterCategory("whiteTusk", "0/6");
+  assert.deepEqual(korean.checkboxIds(), whiteTuskIds.map(id => `check-${id}`));
+  for (const id of whiteTuskIds) korean.check(id);
+  korean.filterCategory("whiteTusk", "6/6");
   assert.deepEqual(JSON.parse(source.records.get(storageKey)), updated);
 
   const english = mount(source, "en");
@@ -264,11 +288,68 @@ test("Polar Light keeps old checks and apparel totals when naming items and movi
   const destination = createSession();
   const freshEnglish = mount(destination, "en");
   assert.equal(freshEnglish.checkbox(apparel).props.checked, false);
+  await freshEnglish.importBackup(JSON.stringify(legacy));
+  for (const id of legacy.checked) assert.equal(freshEnglish.checkbox(id).props.checked, true, id);
+  assert.equal(freshEnglish.apparelCount(), 3);
+  for (const id of whiteTuskIds) assert.equal(freshEnglish.checkbox(id).props.checked, false, id);
   await freshEnglish.importBackup(raw);
-  assert.equal(destination.confirmations.length, 1);
+  assert.equal(destination.confirmations.length, 2);
   const restoredKorean = mount(destination, "ko");
   for (const id of updated.checked) assert.equal(restoredKorean.checkbox(id).props.checked, true, id);
   assert.equal(restoredKorean.apparelCount(), 3);
+});
+
+test("apparel finishes show just the name but keep separate labels, search and progress", () => {
+  const finishes = [
+    ["calor", "칼로르", "Calor"], ["antifreeze", "안티프리즈", "Antifreeze"],
+    ["nightfighter", "나이트파이터", "Nightfighter"], ["lowlight", "로라이트", "Lowlight"], ["jokull", "요쿨", "Jökull"],
+  ];
+  const session = createSession();
+  for (const language of ["ko", "en"]) {
+    const page = mount(session, language);
+    assert.deepEqual(page.checkboxIds("gear-dyes"), finishes.map(([slug]) => `check-apparel-dye-${slug}`));
+    for (const [slug, ko, en] of finishes) {
+      for (const [type, label] of [["skin", language === "ko" ? ko + " 무기 스킨" : en + " Weapon Skin"],
+        ["dye", language === "ko" ? ko + " 장비 염색" : en + " Gear Dye"]]) {
+        const id = `apparel-${type}-${slug}`;
+        assert.equal(page.checkboxText(id), language === "ko" ? ko + en : en);
+        assert.equal(page.checkbox(id).props["aria-label"], label);
+        if (type === "dye") {
+          const file = assetPath + `collection/${slug}-dye.webp`;
+          assert.deepEqual(page.preview(label), { thumbnail: file, image: file, links: [] });
+        }
+      }
+    }
+    assert.equal(page.checkbox("apparel-skin-jokull").props.checked, language === "en");
+    assert.equal(page.checkbox("apparel-dye-jokull").props.checked, false);
+    if (language === "ko") page.check("apparel-skin-jokull");
+    assert.equal(page.apparelCount(), 1);
+    page.search(language === "ko" ? "요쿨 무기 스킨" : "Jokull Weapon Skin");
+    assert.deepEqual(page.checkboxIds(), ["check-apparel-skin-jokull"]);
+    page.search(language === "ko" ? "요쿨 장비 염색" : "Jokull Gear Dye");
+    assert.deepEqual(page.checkboxIds(), ["check-apparel-dye-jokull"]);
+  }
+});
+
+test("all six White Tusk weapon skins can be searched and enlarged with a SHD source in both languages", () => {
+  const group = rewards.groups.find(group => group.id === "white-tusk");
+  for (const [language, query] of [["ko", "White Tusk"], ["en", "화이트 터스크"]]) {
+    const page = mount(createSession(), language);
+    page.filterCategory("whiteTusk", "0/6");
+    page.search(query);
+    assert.deepEqual(page.checkboxIds(), whiteTuskIds.map(id => `check-${id}`));
+    for (const id of whiteTuskIds) {
+      const item = group.items.find(item => item.id === id);
+      const preview = page.preview(item.name[language]);
+      assert.equal(preview.thumbnail, assetPath + item.picture.file, id);
+      assert.equal(preview.image, preview.thumbnail, id);
+      assert.ok(item.picture.path, id);
+      assert.ok(preview.links.includes(`https://shd.gg/d2/skins/${item.picture.path}`), id);
+    }
+    page.check(whiteTuskIds[0]);
+    page.filterStatus("checked");
+    assert.deepEqual(page.checkboxIds("white-tusk"), [`check-${whiteTuskIds[0]}`]);
+  }
 });
 
 test("the completion trophy stays in apparel without changing the cache collection count", () => {
@@ -297,12 +378,12 @@ test("Polar Light groups rewards by boss and keeps existing checks across langua
   const expectedGroups = {
     drifa: ["drifa-mask", "weapon-set", "weapon-brand", "unleashed-drone", "unleashed-patch"],
     jokull: ["jokull-patch", "armor-set", "armor-brand"],
-    coldblooded: ["hunter-mask", "skill-set", "skill-brand"],
+    coldblooded: ["hunter-mask", "skill-set", "skill-brand", "coldblooded-patch"],
   };
 
   function assertBossRewards(page, headgearName, checked) {
     assert.deepEqual(page.bossSectionIds(), Object.keys(expectedGroups));
-    assert.equal(page.checkboxIds("bosses").length, 11);
+    assert.equal(page.checkboxIds("bosses").length, 12);
     for (const [groupId, ids] of Object.entries(expectedGroups)) {
       assert.deepEqual(page.checkboxIds(groupId).sort(), ids.map(id => `check-${id}`).sort());
       for (const id of ids) assert.equal(page.checkbox(id).props.checked, checked.includes(id), id);
@@ -329,7 +410,9 @@ test("Polar Light groups rewards by boss and keeps existing checks across langua
   assertBossRewards(korean, "드리파 언리시드 헤드기어", legacy.checked);
   korean.check("weapon-set");
   assert.equal(korean.checkbox("weapon-brand").props.checked, false);
-  const updated = { ...legacy, checked: [...legacy.checked, "weapon-set"] };
+  korean.check("coldblooded-patch");
+  assert.equal(korean.checkbox("hunter-mask").props.checked, false);
+  const updated = { ...legacy, checked: [...legacy.checked, "weapon-set", "coldblooded-patch"] };
   assertBossRewards(korean, "드리파 언리시드 헤드기어", updated.checked);
   assert.deepEqual(JSON.parse(source.records.get(storageKey)), updated);
 
@@ -347,7 +430,7 @@ test("Polar Light groups rewards by boss and keeps existing checks across langua
   assertBossRewards(mount(destination, "ko"), "드리파 언리시드 헤드기어", updated.checked);
 });
 
-test("mask previews share the model image and link to the matching 3D viewer in both languages", () => {
+test("mask and patch previews display the matching images in both languages", () => {
   for (const language of ["ko", "en"]) {
     const page = mount(createSession(), language);
     for (const item of rewards.groups.flatMap(group => group.items)) {
@@ -361,6 +444,10 @@ test("mask previews share the model image and link to the matching 3D viewer in 
       assert.equal(page.checkbox(item.id).props.checked, false);
     }
     assert.deepEqual(page.preview(language === "ko" ? "요쿨" : "Jökull Arm Patch").links, []);
+    const patch = page.preview(language === "ko" ? "냉혈한 휘장" : "Coldblooded");
+    assert.equal(patch.thumbnail, assetPath + "coldblooded-patch.webp");
+    assert.equal(patch.image, patch.thumbnail);
+    assert.deepEqual(patch.links, [sources.sources.coldbloodedPatch]);
   }
 });
 
@@ -379,7 +466,7 @@ test("Polar Light shows only matching bosses inside the boss group while searchi
 
   page.search("");
   assert.deepEqual(page.bossSectionIds(), allBosses);
-  assert.equal(page.checkboxIds("bosses").length, 11);
+  assert.equal(page.checkboxIds("bosses").length, 12);
 
   page.check("armor-set");
   page.filterStatus("checked");
@@ -387,7 +474,7 @@ test("Polar Light shows only matching bosses inside the boss group while searchi
   assert.deepEqual(page.checkboxIds("bosses"), ["check-armor-set"]);
   page.filterStatus("unchecked");
   assert.deepEqual(page.bossSectionIds(), allBosses);
-  assert.equal(page.checkboxIds("bosses").length, 10);
+  assert.equal(page.checkboxIds("bosses").length, 11);
 });
 
 test("Polar Light restores automatic and manual ownership without turning either into the other", async () => {

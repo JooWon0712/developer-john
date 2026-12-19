@@ -11,16 +11,19 @@ export const categories = {
   boss: text("보스", "Bosses"),
   donation: text("기부 보상", "Donation rewards"),
   apparel: text("의류 상자·완료 보상", "Apparel & completion reward"),
+  whiteTusk: text("화이트 터스크 스킨", "White Tusk skins"),
   extras: text("프리미엄 번들 마스크", "Premium Bundle Mask"),
   gear: text("무기·장비 보유", "Weapons & gear"),
 };
 
 type Category = Exclude<keyof typeof categories, "all">;
 type Kind = "bounty" | "task" | "reward" | "owned" | "related" | "optional" | "collection";
-type Picture = { file: string; source: "steam" | "campaign" | "weapons" | "skins" | "expedition" | "capture" | "schematicIcons"; path?: string };
+type Swatch = { width: number; height: number; left: number; top: number; size: number };
+type Picture = { file: string; source: "steam" | "campaign" | "weapons" | "skins" | "expedition" | "capture" | "coldbloodedPatch" | "schematicIcons"; path?: string; swatch?: Swatch };
 export type Item = {
   id: string;
   name: Text;
+  shortName?: Text;
   tag: Text;
   detail: Text;
   picture?: Picture;
@@ -48,7 +51,7 @@ function skin(type: string, slug: string, directory = ""): Picture {
 }
 
 const pieces = {
-  headgear: ["머리 장식", "Headgear", "masks"],
+  headgear: ["헤드기어", "Headgear", "masks"],
   mask: ["마스크", "Mask", "masks"],
   hat: ["모자", "Hat", "hats"],
   glasses: ["안경", "Glasses", "glasses"],
@@ -58,7 +61,7 @@ const pieces = {
   backpack: ["백팩", "Backpack", "backpacks"],
   gloves: ["장갑", "Gloves", "gloves"],
   pants: ["바지", "Pants", "pants"],
-  boots: ["장화", "Boots", "shoes"],
+  boots: ["부츠", "Boots", "shoes"],
   shoes: ["신발", "Shoes", "shoes"],
 } as const;
 
@@ -79,7 +82,16 @@ const fromCache = text("극광 의류 상자", "Polar Light Apparel Cache");
 const weaponSkin = text("무기 스킨", "Weapon skins");
 const gearDye = text("장비 염색", "Gear dyes");
 
-export const apparelSections: { title: Text; items: Item[] }[] = [
+// Visible square inside each inventory screenshot, in source pixels.
+const swatches: Record<string, Swatch> = {
+  calor: { width: 1363, height: 675, left: 119, top: 418, size: 100 },
+  antifreeze: { width: 1557, height: 654, left: 739, top: 419, size: 107 },
+  nightfighter: { width: 1552, height: 466, left: 330, top: 105, size: 100 },
+  lowlight: { width: 934, height: 436, left: 182, top: 250, size: 108 },
+  jokull: { width: 1636, height: 645, left: 406, top: 396, size: 100 },
+};
+
+export const apparelSections: { id?: string; title: Text; items: Item[] }[] = [
   ...outfits.map(([slug, set, parts]) => ({
     title: set,
     items: parts.map(part => {
@@ -91,22 +103,31 @@ export const apparelSections: { title: Text; items: Item[] }[] = [
   })),
   {
     title: text("마스크", "Mask"),
-    // Keep the original check and its place in the 38 free rewards.
+    // This cache item also counts toward free rewards.
     items: [{
-      ...item("frosty-krampus", text("프로스티 크람푸스 마스크", "Frosty Krampus Mask"),
+      ...item("frosty-krampus", text("서리의 크람푸스", "Frosty Krampus Mask"),
         text("마스크", "Mask"), fromCache, skin("masks", "frosty-krampus")),
       kind: "reward",
     }],
   },
   {
     title: weaponSkin,
-    items: finishes.map(([slug, name]) => item("apparel-skin-" + slug,
-      text(name.ko + " 무기 스킨", name.en + " Weapon Skin"), weaponSkin, fromCache, skin("weapon-skins", slug, "collection/"))),
+    items: finishes.map(([slug, name]) => ({
+      id: "apparel-skin-" + slug,
+      name: text(name.ko + " 무기 스킨", name.en + " Weapon Skin"),
+      shortName: name, tag: weaponSkin, detail: fromCache,
+      picture: skin("weapon-skins", slug, "collection/"),
+    })),
   },
   {
+    id: "gear-dyes",
     title: gearDye,
-    items: finishes.map(([slug, name]) => item("apparel-dye-" + slug,
-      text(name.ko + " 장비 염색", name.en + " Gear Dye"), gearDye, fromCache)),
+    items: finishes.map<Item>(([slug, name]) => ({
+      id: "apparel-dye-" + slug,
+      name: text(name.ko + " 장비 염색", name.en + " Gear Dye"),
+      shortName: name, tag: gearDye, detail: fromCache,
+      picture: { file: `collection/${slug}-dye.webp`, source: "capture", swatch: swatches[slug] },
+    })),
   },
 ];
 
@@ -121,11 +142,11 @@ export const apparelCompletion: Item = {
 };
 
 const donations: [number, Text, Picture?][] = [
-  [10, text("요쿨 장화", "Jökull Boots"), skin("shoes", "jokull-boots")],
+  [10, text("요쿨 부츠", "Jökull Boots"), skin("shoes", "jokull-boots")],
   [20, text("중첩 브로커", "Stack Broker"), weapon("stack")],
   [40, text("요쿨 장갑", "Jökull Gloves"), skin("gloves", "jokull-gloves")],
   [60, text("슈라우드", "Shroud"), weapon("shroud")],
-  [80, text("요쿨 머리 장식", "Jökull Headgear"), skin("masks", "jokull-headgear")],
+  [80, text("요쿨 헤드기어", "Jökull Headgear"), skin("masks", "jokull-headgear")],
   [100, text("슈라우드용 폴라리스 스킨", "Polaris skin for Shroud"), skin("exotic-weapon-skins", "polaris")],
   [125, text("요쿨 바지", "Jökull Pants"), skin("pants", "jokull-pants")],
   [150, text("중첩 브로커용 아이스 팩 스킨", "Ice Pack skin for Stack Broker"), skin("weapon-skins", "ice-pack")],
@@ -139,6 +160,16 @@ const treasury: [string, Text][] = [
   ["vindicator", text("빈디케이터", "Vindicator")],
   ["prima", text("프리마돈나", "Prima Donna")],
 ];
+
+// Keep reward IDs independent of the names SHD Intel uses for its models.
+const whiteTuskSkins = [
+  ["demolitionist", "demolitionist", text("유탄발사기", "Grenade Launcher"), text("폭파 전문가", "Demolitionist")],
+  ["firewall", "fire", text("화염방사기", "Flamethrower"), text("화염방사병", "Firewall")],
+  ["gunner", "gunner", text("미니건", "Minigun"), text("기관포병", "Gunner")],
+  ["sharpshooter", "marksman", text("저격소총", "Sniper Rifle"), text("명사수", "Sharpshooter")],
+  ["survivalist", "survivalist", text("석궁", "Crossbow"), text("생존 전문가", "Survivalist")],
+  ["technician", "technician", text("미사일 발사기", "Missile Launcher"), text("기술 전문가", "Technician")],
+] as const;
 
 const blizzard = text("블리자드 · 일반", "Blizzard · Standard");
 const prototype = text("블리자드 · 프로토타입", "Blizzard · Prototype");
@@ -196,25 +227,27 @@ export const bossSections: BossSection[] = [
   {
     id: "drifa",
     title: text("드리파", "Drífa"),
-    intro: text("로어 맨해튼에서 드리파를 처치하면 마스크와 극광 열쇠를 얻어요. 무기 대미지 설계도는 드리파와 강화 드리파 모두에게서 나올 수 있어요.",
-      "Defeat Drífa in Lower Manhattan for her mask and a Polar Key. Both Drífa and Drífa Unleashed can drop Weapon Damage schematics."),
+    intro: text("로어 맨해튼에서 드리파를 처치하면 마스크를 얻어요. 현상수배 밖에서 처치하면 극광 열쇠도 받아요. 무기 대미지 설계도는 드리파와 강화 드리파 모두에게서 나올 수 있어요.",
+      "Defeat Drífa in Lower Manhattan for her mask. Outside bounties she also drops a Polar Key. Both Drífa and Drífa Unleashed can drop Weapon Damage schematics."),
     items: [
       item("drifa-mask", text("드리파 언리시드 헤드기어", "Drífa Unleashed Headgear"), text("특급 마스크", "Exotic mask"),
         text("의류 메뉴의 마스크 목록에서 푸른 얼음이 얼굴을 덮은 헤드기어를 찾으세요.",
           "Under Apparel → Masks, look for the headgear with a visor covered in blue ice."),
         skin("masks", "drifa-unleashed-headgear")),
       ...coreSchematics("weapon"),
-      item("unleashed-drone", text("극광 드론 시각 효과", "Polar Light Drone VFX"), text("강화 드리파", "Drífa Unleashed"),
-        text("게임 내 밤에 시빅 센터에서 영웅 난이도로 혼자 도전하세요.", "Take on Drífa solo in Civic Center on Heroic at night in the game.")),
+      item("unleashed-drone", text("극광 드론 시각 효과", "Polar Light Drone VFX"), text("강화 드리파 · 보물 상자", "Drífa Unleashed · Treasury Caches"),
+        text("게임 내 밤에 뉴욕 도심(Civic Center)에서 영웅 난이도로 혼자 강화 드리파에 도전하세요. 콜드캐시 마지막 방의 보물 상자에서도 푸른 드론 효과가 나올 수 있어요. 두 곳 모두 확률 보상입니다.",
+          "Hunt Drífa Unleashed solo on Heroic in Civic Center at night. The blue drone effect can also drop from the Treasury Caches at the end of Cold Cash. Neither route guarantees it.")),
       item("unleashed-patch", text("극광 팔 휘장", "Polar Light Arm Patch"), text("강화 드리파", "Drífa Unleashed"),
-        text("시빅 센터에서 영웅 난이도로 혼자 강화 드리파를 처치하세요.", "Defeat Drífa Unleashed solo on Heroic in Civic Center.")),
+        text("게임 내 밤에 뉴욕 도심(Civic Center)에서 영웅 난이도로 혼자 강화 드리파를 처치하세요. 트위치 드롭스 휘장과는 별개예요.",
+          "Hunt Drífa Unleashed solo on Heroic in Civic Center at night in the game. This patch is separate from the Twitch Drops.")),
     ],
   },
   {
     id: "jokull",
     title: text("요쿨", "Jökull"),
-    intro: text("로어 맨해튼에서 요쿨을 처치하면 휘장과 극광 열쇠를 얻어요. 방어도 설계도 2종은 확률에 따라 나와요.",
-      "Defeat Jökull in Lower Manhattan for his arm patch and a Polar Key. He can also drop Armor schematics."),
+    intro: text("로어 맨해튼에서 요쿨을 처치하면 휘장을 얻어요. 현상수배 밖에서 처치하면 극광 열쇠도 받아요. 방어도 설계도 2종은 확률에 따라 나와요.",
+      "Defeat Jökull in Lower Manhattan for his arm patch and a chance at Armor schematics. Outside bounties he also drops a Polar Key."),
     items: [
       item("jokull-patch", text("요쿨", "Jökull Arm Patch"), text("의류 · 휘장", "Apparel · Patch"),
         text("전리품에 ‘요쿨’로 표시되는 팔 휘장이에요. 초록색과 청록색 무늬 아래에 POLAR LIGHT라고 적혀 있어요.",
@@ -234,6 +267,10 @@ export const bossSections: BossSection[] = [
         text("냉혈한 처치 후 전리품에서 획득하세요. 의류 메뉴의 마스크 목록에서 흰 해골 모양에 검은 고정쇠가 달린 마스크를 찾으세요.",
           "Loot the mask after defeating Coldblooded. Under Apparel → Masks, look for a white skull with black fasteners. The Coldblooded Mask is a separate cosmetic."),
         skin("masks", "hypothermia-mask")),
+      item("coldblooded-patch", text("냉혈한 휘장", "Coldblooded"), text("강화 냉혈한 · 팔 휘장", "Coldblooded Unleashed · Arm patch"),
+        text("게임 내 밤에 뉴욕 도심의 시청 통제지점 근처에서 강화 냉혈한을 처치해 얻은 사례가 있어요. 초록색 물결무늬와 POLAR LIGHT 문구로 구별하세요. 한국어 아이템 이름은 미확인입니다.",
+          "Players report getting this patch from Coldblooded Unleashed near the City Hall control point in Civic Center at night. Look for a green wave above the words POLAR LIGHT."),
+        { file: "coldblooded-patch.webp", source: "coldbloodedPatch" }),
       ...coreSchematics("skill"),
     ],
   },
@@ -276,10 +313,11 @@ export const groups: Group[] = [
     items: [
       item("bounty-1", text("기이한 불꽃", "Curious Spark"), text("첫 현상수배", "First bounty"),
         text("한파 추종자를 처치하거나 연휴 프로젝트를 마치면 받을 수 있어요.", "Find it on a Freeze Follower or complete a Holiday Project.")),
-      item("bounty-2", text("냉동 화물", "Second bounty"), text("2단계 현상수배", "Follow-up"),
+      item("bounty-2", text("냉동 화물", "Frozen Shipment"), text("2단계 현상수배", "Second bounty"),
         text("기이한 불꽃을 완료하면 열려요.", "Complete Curious Spark to unlock this bounty.")),
-      item("bounty-3", text("3단계 현상수배", "Third bounty"), text("마지막 단계", "Final bounty"),
-        text("냉동 화물을 마치면 열려요. 완료 후 상자 4종을 열 수 있어요. 후기에는 콜드캐시와 골드캐시 두 이름이 쓰여요.", "Complete the second bounty, then finish the chain to access four Treasury Caches.")),
+      item("bounty-3", text("콜드캐시", "Cold Cash"), text("3단계 현상수배", "Third bounty"),
+        text("냉동 화물을 마치면 열려요. 콜드캐시를 완료하면 마지막 방의 보물 상자 4개를 보물 상자 열쇠로 열 수 있어요. 한국어 이름은 국내 이용자 표기입니다.",
+          "Complete Frozen Shipment to unlock Cold Cash. Finish the bounty and use Treasury Cache Keys to open the four caches in the last room.")),
     ],
   },
   {
@@ -295,7 +333,7 @@ export const groups: Group[] = [
   {
     id: "bosses", category: "boss", kind: "reward",
     title: categories.boss,
-    intro: text("핵심 속성 설계도 6종은 고급 장비 설계도 상자에서도 나와요. ‘브랜드 코어: 스킬 등급’은 게임에서 한국어 이름을 확인했어요. 나머지 5종은 영문명을 번역해 실제 표기와 다를 수 있어요.",
+    intro: text("핵심 속성 설계도 6종은 고급 장비 설계도 상자에서도 나와요. ‘브랜드 코어: 스킬 등급’ 외 5종은 영문명을 번역해 실제 표기와 다를 수 있어요.",
       "All six core attribute schematics can also drop from Advanced Gear Schematic Caches."),
     items: bossSections.flatMap(section => section.items),
   },
@@ -313,9 +351,9 @@ export const groups: Group[] = [
     intro: text("각 목표가 진행 중일 때 극광 열쇠를 1개 이상 기부해야 해당 보상을 받아요. 기부한 열쇠는 진행 중인 모든 목표에 반영됩니다.",
       "Contribute at least one Polar Key while a goal is active to qualify for its reward. Each donation counts toward all active goals."),
     items: [
-      item("community-headgear", text("강화 요쿨 머리 장식", "Jökull Unleashed Headgear"), text("전체 500만 개", "5 million keys"),
+      item("community-headgear", text("요쿨 언리시드 헤드기어", "Jökull Unleashed Headgear"), text("전체 500만 개", "5 million keys"),
         text("커뮤니티의 첫 기부 목표 달성 보상입니다.", "Unlocked at the first community milestone."), skin("masks", "jokull-unleashed-headgear")),
-      item("community-trophy", text("강화 드리파 백팩 장식", "Drífa Unleashed VFX Backpack Trophy"), text("전체 1,000만 개", "10 million keys"),
+      item("community-trophy", text("드리파 언리시드 백팩 장식", "Drífa Unleashed VFX Backpack Trophy"), text("전체 1,000만 개", "10 million keys"),
         text("초록색 결정에 시각 효과가 적용된 백팩 장식입니다.", "A green crystal backpack trophy with a visual effect."), skin("backpack-trophies", "drifa-unleashed")),
       item("community-enforcer", text("집행자", "Enforcer"), text("전체 2,000만 개", "20 million keys"),
         text("프로토타입으로 승급할 수 없는 네임드 산탄총입니다.", "A Named Shotgun that cannot be upgraded to Prototype."), weapon("enforcer")),
@@ -324,9 +362,22 @@ export const groups: Group[] = [
   {
     id: "apparel", category: "apparel", kind: "collection",
     title: text("의류 상자 42종 + 보상 1개", "Apparel Cache · 42 items + 1 reward"),
-    intro: text("극광 열쇠 1개로 중복 없이 외형 1종을 얻어요. 42종을 모으면 아래에서 완료 보상을 따로 체크하세요. 무료 보상 38개에는 프로스티 크람푸스 마스크와 드리파 백팩 장식이 포함됩니다.",
-      "Each Polar Key gives one new item. After collecting all 42, track the completion reward separately below. The Frosty Krampus Mask and Drífa Backpack Trophy count toward the 38 free rewards."),
+    intro: text("극광 열쇠 1개로 중복 없이 외형 1종을 얻어요. 42종을 모으면 아래에서 완료 보상을 따로 체크하세요. 서리의 크람푸스와 드리파 백팩 장식은 무료 보상 수에도 포함됩니다.",
+      "Each Polar Key gives one new item. After collecting all 42, track the completion reward separately below. The Frosty Krampus Mask and Drífa Backpack Trophy also count toward free rewards."),
     items: [...apparelSections.flatMap(section => section.items), apparelCompletion],
+  },
+  {
+    id: "white-tusk", category: "whiteTusk", kind: "reward",
+    title: text("화이트 터스크 전문화 무기 스킨", "White Tusk Specialization Weapon Skins"),
+    intro: text("콜드캐시 마지막 방의 보물 상자 4개에서 화이트 터스크 스킨이 나올 수 있어요. 유탄발사기는 게임 화면에서 확인했고, 나머지 5종은 공개된 외형을 기준으로 구분했어요. 각 스킨의 획득 확률은 공개되지 않았어요.",
+      "White Tusk skins can drop from the four Treasury Caches at the end of Cold Cash. The grenade launcher skin has been seen in game. The other five are identified by their models, and individual drop rates are unknown."),
+    items: whiteTuskSkins.map(([id, model, weaponName, specialization]) => item(
+      "white-tusk-" + id, text(weaponName.ko + " 스킨", "White Tusk " + weaponName.en), specialization,
+      id === "demolitionist"
+        ? text("게임 내 표기 · White Tusk Demolitionist", "In-game name · White Tusk Demolitionist")
+        : text("개별 획득 사례 미확인", "Individual drop unconfirmed"),
+      { file: "white-tusk-" + id + ".webp", source: "skins", path: "signature-weapon-skins/black-tusk-security-" + model },
+    )),
   },
   {
     id: "paid", category: "extras", kind: "optional",
